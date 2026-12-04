@@ -1,0 +1,55 @@
+# Abdelhamied Mohamed, Portfolio v2
+
+Robotics, automation and AI portfolio with motion graphics: neural-network canvas, animated robot arm, automation-flow animation, scroll reveals. React + Vite, plain CSS and canvas, no animation library.
+
+## Run locally
+Requires Node.js 18 or newer.
+
+    npm install
+    npm run dev        # opens http://localhost:5173
+    npm run build      # production build into dist/
+
+## Put it on GitHub
+1. On github.com click New repository, name it `portfolio-v2`, leave it empty, create it.
+2. In this folder run:
+
+       git init
+       git add .
+       git commit -m "Portfolio v2"
+       git branch -M main
+       git remote add origin https://github.com/3obad2004/portfolio-v2.git
+       git push -u origin main
+
+## Deploy on Vercel
+1. Go to vercel.com/new and sign in with GitHub.
+2. Import the `portfolio-v2` repository.
+3. Settings are detected automatically: Framework Preset Vite, Build Command `npm run build`, Output Directory `dist`.
+4. Click Deploy. Vercel gives you a `.vercel.app` link.
+
+## Admin mode
+Double-click the **AM** logo (top left, on any page) and enter the admin password.
+In admin mode every section gets **+ Add** and **Edit / Delete** buttons, and the
+contact section gets **Edit**. Changes are saved on the server, so every visitor
+sees them right away. Click **Exit** in the bar at the bottom to leave.
+
+The password is the `ADMIN_PASSWORD` environment variable. It is checked on the
+server and never shipped to the browser.
+
+### Locally
+Create `.env.local` (not committed) with:
+
+    ADMIN_PASSWORD=your-password
+
+`npm run dev` then runs the API too, and saves edits to `content.local.json`
+(also not committed).
+
+### On Vercel (one-time setup)
+1. Project > Settings > Environment Variables: add `ADMIN_PASSWORD`.
+2. Project > Storage (or Marketplace): add **Upstash for Redis** (free plan) and
+   connect it to the project. That adds the `KV_REST_API_URL` and
+   `KV_REST_API_TOKEN` variables the API needs.
+3. Redeploy.
+
+`data.js` holds the starting content. After the first save in admin mode the
+site uses the saved content, so later edits to `data.js` won't show; use admin
+mode instead. Colors are in `style.css` (variables at the top).

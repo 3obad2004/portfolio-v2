@@ -1,0 +1,196 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { useContent } from './content.jsx';
+
+// What each editable thing looks like in the edit form.
+// list: true means "comma separated" text that is stored as an array.
+const SCHEMAS = {
+  projects: {
+    title: 'project',
+    fields: [
+      { key: 'name', label: 'Project name', required: true },
+      { key: 'tag', label: 'Category', placeholder: 'e.g. Generative AI' },
+      { key: 'detail', label: 'Description', textarea: true },
+      { key: 'stack', label: 'Frameworks and libraries', list: true, placeholder: 'React, Flask, OpenCV' },
+      { key: 'url', label: 'Link (optional)', placeholder: 'https://github.com/...' },
+    ],
+  },
+  experience: {
+    title: 'experience',
+    fields: [
+      { key: 'role', label: 'Role', required: true },
+      { key: 'org', label: 'Company / organization' },
+      { key: 'when', label: 'Date', placeholder: 'e.g. 2024 to 2025' },
+      { key: 'detail', label: 'Description', textarea: true },
+    ],
+  },
+  skills: {
+    title: 'skill group',
+    fields: [
+      { key: 'group', label: 'Group name', required: true },
+      { key: 'items', label: 'Skills', list: true, placeholder: 'Python, C++, ROS' },
+    ],
+  },
+  education: {
+    title: 'education',
+    fields: [
+      { key: 'name', label: 'School / university', required: true },
+      { key: 'detail', label: 'Details', textarea: true },
+    ],
+  },
+  links: {
+    title: 'contact info',
+    fields: [
+      { key: 'email', label: 'Email', required: true },
+      { key: 'github', label: 'GitHub URL' },
+      { key: 'linkedin', label: 'LinkedIn URL' },
+      { key: 'location', label: 'Location' },
+    ],
+  },
+};
+
+const Ctx = createContext(null);
+
+export function AdminProvider({ children }) {
+  const { isAdmin, removeItem } = useContent();
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [editing, setEditing] = useState(null); // { kind, item }
+
+  const api = {
+    isAdmin,
+    openLogin: () => { if (!isAdmin) setLoginOpen(true); },
+    edit: (kind, item) => setEditing({ kind, item }),
+    remove: async (kind, item) => {
+      const label = item.name || item.role || item.group || 'this item';
+      if (!window.confirm(`Delete "${label}"?`)) return;
+      try { await removeItem(kind, item.id); } catch (e) { window.alert(e.message); }
+    },
+  };
+
+  return (
+    <Ctx.Provider value={api}>
+      {children}
+      {isAdmin && <AdminBar />}
+      {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} />}
+      {editing && <Editor {...editing} onClose={() => setEditing(null)} />}
+    </Ctx.Provider>
+  );
+}
+
+export const useAdmin = () => useContext(Ctx);
+
+function Modal({ title, onClose, children }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
+        <h3>{title}</h3>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function LoginModal({ onClose }) {
+  const { login } = useContent();
+  const [pw, setPw] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true); setErr('');
+    try { await login(pw); onClose(); } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
+  }
+
+  return (
+    <Modal title="Admin mode" onClose={onClose}>
+      <form onSubmit={submit} className="form">
+        <label>Password<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus required /></label>
+        {err && <p className="err">{err}</p>}
+        <div className="form-actions">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn primary" disabled={busy}>{busy ? 'Checking...' : 'Enter'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function Editor({ kind, item, onClose }) {
+  const { saveItem } = useContent();
+  const schema = SCHEMAS[kind];
+  const [form, setForm] = useState(() => Object.fromEntries(schema.fields.map((f) => {
+    const v = item?.[f.key];
+    return [f.key, f.list ? (v || []).join(', ') : v || ''];
+  })));
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    const value = { ...item };
+    for (const f of schema.fields) {
+      value[f.key] = f.list ? form[f.key].split(',').map((s) => s.trim()).filter(Boolean) : form[f.key].trim();
+    }
+    setBusy(true); setErr('');
+    try { await saveItem(kind, value); onClose(); } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
+  }
+
+  const isNew = kind !== 'links' && !item?.id;
+  return (
+    <Modal title={`${isNew ? 'Add' : 'Edit'} ${schema.title}`} onClose={onClose}>
+      <form onSubmit={submit} className="form">
+        {schema.fields.map((f, i) => {
+          const props = {
+            value: form[f.key], required: f.required, placeholder: f.placeholder, autoFocus: i === 0,
+            onChange: (e) => setForm({ ...form, [f.key]: e.target.value }),
+          };
+          return (
+            <label key={f.key}>
+              {f.label}{f.list && <small> (separate with commas)</small>}
+              {f.textarea ? <textarea rows={4} {...props} /> : <input {...props} />}
+            </label>
+          );
+        })}
+        {err && <p className="err">{err}</p>}
+        <div className="form-actions">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn primary" disabled={busy}>{busy ? 'Saving...' : 'Save'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function AdminBar() {
+  const { logout } = useContent();
+  return (
+    <div className="admin-bar" role="status">
+      <span><span className="pulse" /> Admin mode</span>
+      <button className="btn" onClick={logout}>Exit</button>
+    </div>
+  );
+}
+
+// "+ Add ..." button shown at the top of a section in admin mode.
+export function AddButton({ kind, label }) {
+  const { isAdmin, edit } = useAdmin();
+  if (!isAdmin) return null;
+  return <button className="btn add-btn" onClick={() => edit(kind)}>+ {label}</button>;
+}
+
+// Edit / Delete buttons shown on each item in admin mode.
+export function ItemTools({ kind, item, noDelete }) {
+  const { isAdmin, edit, remove } = useAdmin();
+  if (!isAdmin) return null;
+  return (
+    <div className="tools">
+      <button onClick={() => edit(kind, item)}>Edit</button>
+      {!noDelete && <button className="danger" onClick={() => remove(kind, item)}>Delete</button>}
+    </div>
+  );
+}
