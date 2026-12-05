@@ -9,6 +9,7 @@ import { useAdmin, AddButton, ItemTools } from './Admin.jsx';
 import { Dock, PageBar, NAV_LINKS } from './Nav.jsx';
 import { Snow } from './Snow.jsx';
 import { ProjectDetail } from './ProjectDetail.jsx';
+import { Cursor, toggleCursor } from './Cursor.jsx';
 import { withSlugs } from './utils.js';
 import {
   CommandPalette, Toaster, ScrollProgress, SplitText, CountUp, Icons, BackToTop,
@@ -348,6 +349,7 @@ function useCommands() {
     ...NAV_LINKS.map((l) => ({ group: 'Go to', label: `${l.label} page`, icon: l.id, run: () => navigate(l.to) })),
     { group: 'Actions', label: 'Toggle light / dark mode', icon: 'theme', run: (e) => toggleTheme(e?.clientX ? e : undefined) },
     { group: 'Actions', label: 'Toggle snow', icon: 'snow', run: toggleSnow },
+    { group: 'Actions', label: 'Toggle robot cursor', icon: 'cursor', run: toggleCursor },
     { group: 'Actions', label: 'Share this portfolio', icon: 'share', run: sharePortfolio },
     email && { group: 'Actions', label: 'Copy email address', icon: 'copy', run: () => copyText(email, 'Email copied') },
     email && { group: 'Actions', label: 'Send an email', icon: 'contact', run: () => { window.location.href = `mailto:${email}`; } },
@@ -415,6 +417,7 @@ export function App() {
         )}
       </AnimatePresence>
       <BackToTop />
+      <Cursor />
       <CommandPalette commands={commands} />
       <Toaster />
     </>

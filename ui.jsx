@@ -279,6 +279,7 @@ export const Icons = {
   link: I(<><path d="M7 17 17 7" /><path d="M8 7h9v9" /></>),
   snow: I(<><path d="M12 2v20M4.9 7l14.2 10M4.9 17 19.1 7" /><path d="m9.5 3.5 2.5 2 2.5-2M9.5 20.5l2.5-2 2.5 2M3.6 10.2l3.4.8-1.2 3M20.4 13.8l-3.4-.8 1.2-3M3.6 13.8l3.4-.8-1.2-3M20.4 10.2l-3.4.8 1.2 3" /></>),
   share: I(<><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></>),
+  cursor: I(<><circle cx="12" cy="12" r="2" /><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4" /></>),
   up: I(<><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></>),
   left: I(<path d="m15 18-6-6 6-6" />),
   right: I(<path d="m9 18 6-6-6-6" />),

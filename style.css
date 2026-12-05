@@ -296,6 +296,35 @@ kbd { font:600 11px ui-monospace, Menlo, monospace; padding:2px 6px; border-radi
 .detail-nav .btn:disabled { opacity:.35; cursor:default; transform:none; box-shadow:none; border-color:var(--line); }
 .swipe-hint { display:none; font:600 10px ui-monospace, Menlo, monospace; letter-spacing:.22em; text-transform:uppercase; color:var(--mut); }
 
+/* ---------- Robot targeting cursor (mouse only, see Cursor.jsx) ---------- */
+html.has-cursor, html.has-cursor * { cursor:none !important; }
+html.has-cursor :is(input, textarea, select, [contenteditable="true"]) { cursor:text !important; }
+.cursor > * { position:fixed; left:0; top:0; z-index:9999; pointer-events:none; will-change:transform; transition:opacity .2s; }
+.cursor .off { opacity:0; }
+.cur-dot { width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; background:var(--am); box-shadow:0 0 10px var(--am), 0 0 2px var(--am); }
+.cur-ring { width:34px; height:34px; }
+.cur-frame { position:absolute; inset:0; transform:rotate(45deg); transition:transform .35s var(--ease); }
+.cur-ring.lock .cur-frame { transform:rotate(0deg); }
+.cur-ring .c { position:absolute; width:9px; height:9px; border:0 solid var(--cy); filter:drop-shadow(0 0 4px rgb(var(--cy-rgb) / .7)); transition:width .3s, height .3s, border-color .3s; }
+.cur-ring .tl { left:0; top:0; border-width:2px 0 0 2px; border-top-left-radius:3px; }
+.cur-ring .tr { right:0; top:0; border-width:2px 2px 0 0; border-top-right-radius:3px; }
+.cur-ring .bl { left:0; bottom:0; border-width:0 0 2px 2px; border-bottom-left-radius:3px; }
+.cur-ring .br { right:0; bottom:0; border-width:0 2px 2px 0; border-bottom-right-radius:3px; }
+.cur-ring.lock .c { width:14px; height:14px; border-color:var(--am); filter:drop-shadow(0 0 6px rgb(var(--am-rgb) / .8)); }
+.cur-ring .tick { position:absolute; background:rgb(var(--cy-rgb) / .7); transition:opacity .25s; }
+.cur-ring .tick.t, .cur-ring .tick.b { left:50%; width:1px; height:5px; margin-left:-.5px; }
+.cur-ring .tick.l, .cur-ring .tick.r { top:50%; height:1px; width:5px; margin-top:-.5px; }
+.cur-ring .tick.t { top:-3px; } .cur-ring .tick.b { bottom:-3px; } .cur-ring .tick.l { left:-3px; } .cur-ring .tick.r { right:-3px; }
+.cur-ring.lock .tick { opacity:0; }
+.cur-ring.lock { animation:cur-lock .5s steps(2) 1; }
+@keyframes cur-lock { 50% { opacity:.4; } }
+.cur-ring.text { opacity:0; }
+.cur-hud { padding:2px 7px; border:1px solid var(--line); border-radius:4px; background:rgb(var(--glass) / .75); backdrop-filter:blur(6px); font:600 10px/1.5 ui-monospace, Menlo, monospace; letter-spacing:.1em; color:var(--cy2); white-space:nowrap; opacity:.75; }
+.cur-hud.lock { color:var(--am); border-color:rgb(var(--am-rgb) / .45); opacity:1; }
+.cur-ripple { position:fixed; left:0; top:0; z-index:9998; width:0; height:0; pointer-events:none; }
+.cur-ripple::before { content:""; position:absolute; left:-30px; top:-30px; width:60px; height:60px; border-radius:50%; border:1.5px solid var(--cy); animation:cur-ripple .55s var(--ease) forwards; }
+@keyframes cur-ripple { from { transform:scale(.15); opacity:1; } to { transform:scale(1); opacity:0; } }
+
 /* ---------- Back to top ---------- */
 .to-top { position:fixed; right:18px; bottom:22px; z-index:35; display:grid; place-items:center; width:46px; height:46px; border-radius:50%; border:1px solid var(--line-strong); background:rgb(var(--glass) / .82); backdrop-filter:blur(10px); color:var(--cy2); box-shadow:var(--shadow); cursor:pointer; }
 .to-top svg { width:20px; height:20px; }
