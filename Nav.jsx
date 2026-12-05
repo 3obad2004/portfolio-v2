@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Link } from './router.jsx';
+import { Link, useRouter } from './router.jsx';
 import { useAdmin } from './Admin.jsx';
 import { Icons, ThemeToggle, SnowToggle, openPalette } from './ui.jsx';
 
@@ -13,13 +13,33 @@ export const NAV_LINKS = [
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
-// Double-click the logo to open admin mode.
+// Double-click the logo to open admin mode. A single click goes home, but only
+// after a short wait, so a double-click on an inner page doesn't navigate away.
+const DOUBLE_CLICK_MS = 260;
+
 export function Logo() {
   const { openLogin } = useAdmin();
+  const { navigate } = useRouter();
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const onClick = (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // new tab etc.
+    e.preventDefault();
+    clearTimeout(timer.current);
+    if (e.detail > 1) return; // part of a double-click
+    timer.current = setTimeout(() => navigate('/'), DOUBLE_CLICK_MS);
+  };
+  const onDoubleClick = (e) => {
+    e.preventDefault();
+    clearTimeout(timer.current);
+    openLogin();
+  };
+
   return (
-    <Link to="/" className="logo" onDoubleClick={openLogin} aria-label="Home">
+    <a href="/" className="logo" onClick={onClick} onDoubleClick={onDoubleClick} aria-label="Home">
       <span className="logo-dot" />AM
-    </Link>
+    </a>
   );
 }
 

@@ -60,7 +60,15 @@ export function ThemeToggle() {
 }
 
 /* ---------- Snow on/off (remembered) ---------- */
-const snowOn = () => localStorage.getItem('snow') !== 'off';
+// Default: on for desktops, off for phones / weak devices / data-saver.
+// An explicit choice from the visitor always wins.
+const lowPower = () => window.matchMedia('(pointer: coarse)').matches
+  || (navigator.hardwareConcurrency || 8) <= 4
+  || navigator.connection?.saveData === true;
+const snowOn = () => {
+  const saved = localStorage.getItem('snow');
+  return saved ? saved === 'on' : !lowPower();
+};
 export function toggleSnow() {
   localStorage.setItem('snow', snowOn() ? 'off' : 'on');
   window.dispatchEvent(new Event('snowchange'));

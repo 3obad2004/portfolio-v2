@@ -31,12 +31,15 @@ export function Snow() {
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Flakes are tiny soft dots, so 1.5x resolution is plenty and much cheaper than 2x.
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       w = window.innerWidth; h = window.innerHeight;
       c.width = w * dpr; c.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round(Math.min(160, Math.max(50, (w * h) / 11000)));
-      flakes = Array.from({ length: count }, () => make());
+      const count = Math.round(Math.min(120, Math.max(35, (w * h) / 14000)));
+      if (flakes.length > count) flakes.length = count;
+      while (flakes.length < count) flakes.push(make());
+      for (const f of flakes) if (f.x > w + 10) f.x = Math.random() * w;
     };
 
     const draw = () => {

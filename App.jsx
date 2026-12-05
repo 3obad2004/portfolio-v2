@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { NeuralField } from './NeuralField.jsx';
 import { RobotArm } from './RobotArm.jsx';
@@ -68,7 +68,7 @@ function ProjectCard({ p, className, style }) {
       </div>
       <h3>{p.name}</h3>
       <p>{p.detail}</p>
-      {p.stack?.length > 0 && <div className="chips">{p.stack.map((x) => <span key={x}>{x}</span>)}</div>}
+      {p.stack?.length > 0 && <div className="chips">{p.stack.map((x, i) => <span key={`${i}-${x}`}>{x}</span>)}</div>}
       {safeUrl(p.url) && <a className="card-link" href={safeUrl(p.url)} target="_blank" rel="noreferrer">View project <span aria-hidden="true">↗</span></a>}
       <ItemTools kind="projects" item={p} />
     </article>
@@ -164,7 +164,7 @@ function SkillsSection({ full }) {
         {content.skills.map((g, i) => (
           <div key={g.id} className="skill spot reveal" style={{ '--d': `${i * 60}ms` }}>
             <h4>{g.group}</h4>
-            <div className="chips">{(g.items || []).map((x) => <span key={x}>{x}</span>)}</div>
+            <div className="chips">{(g.items || []).map((x, i) => <span key={`${i}-${x}`}>{x}</span>)}</div>
             <ItemTools kind="skills" item={g} />
           </div>
         ))}
@@ -214,13 +214,26 @@ function ContactSection() {
   );
 }
 
+// Pause the hero's background animation when it's scrolled out of view.
+function useOffscreenClass(ref) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const io = new IntersectionObserver(([e]) => el.classList.toggle('offscreen', !e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+}
+
 function Home() {
   const { content } = useContent();
+  const heroRef = useRef(null);
+  useOffscreenClass(heroRef);
   return (
     <>
       <Dock />
 
-      <header id="top" className="hero">
+      <header id="top" className="hero" ref={heroRef}>
         <div className="aurora" aria-hidden="true"><span /><span /><span /></div>
         <NeuralField />
         <div className="hero-inner">
@@ -295,14 +308,17 @@ function useCommands() {
 
 export function App() {
   const { path } = useRouter();
-  const { content } = useContent();
+  const { content, ready } = useContent();
   const commands = useCommands();
-  useReveal([path, content]);
+  useReveal([path, content, ready]);
   useSpotlight();
   const snow = useSnowEnabled();
 
   const page = PAGES[path.replace(/\/+$/, '') || '/'];
   useEffect(() => { document.title = page ? `${page.title} | Abdelhamied Mohamed` : BASE_TITLE; }, [page]);
+
+  // Brief loader on a first visit while the saved content loads (see content.jsx).
+  if (!ready) return <div className="boot" role="status" aria-label="Loading"><span className="logo-dot" /></div>;
 
   return (
     <>

@@ -49,6 +49,18 @@ const SCHEMAS = {
   },
 };
 
+// "React, react , Flask," -> ["React", "Flask"]: trims, drops empties and
+// case-insensitive duplicates (first spelling wins).
+function uniqueList(text) {
+  const seen = new Set();
+  return text.split(',').map((x) => x.trim()).filter((x) => {
+    const k = x.toLowerCase();
+    if (!x || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 const Ctx = createContext(null);
 
 export function AdminProvider({ children }) {
@@ -145,7 +157,7 @@ function Editor({ kind, item, onClose }) {
     e.preventDefault();
     const value = { ...item };
     for (const f of schema.fields) {
-      value[f.key] = f.list ? form[f.key].split(',').map((s) => s.trim()).filter(Boolean) : form[f.key].trim();
+      value[f.key] = f.list ? uniqueList(form[f.key]) : form[f.key].trim();
     }
     setBusy(true); setErr('');
     try { await saveItem(kind, value); onClose(); } catch (e2) { setErr(e2.message); } finally { setBusy(false); }

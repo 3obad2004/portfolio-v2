@@ -3,6 +3,8 @@ import * as defaults from './data.js';
 
 const KINDS = ['projects', 'experience', 'skills', 'education'];
 const TOKEN_KEY = 'adminToken'; // signed session token, never the password
+const CACHE_KEY = 'contentCache'; // last content seen, so repeat visits render instantly
+const FETCH_TIMEOUT_MS = 3000;
 
 function newId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -20,6 +22,13 @@ function normalize(d = {}) {
 
 const DEFAULT_CONTENT = normalize(defaults);
 
+function readCache() {
+  try { const c = JSON.parse(localStorage.getItem(CACHE_KEY)); return c ? normalize(c) : null; } catch { return null; }
+}
+function writeCache(c) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch { /* storage full or blocked */ }
+}
+
 // Only allow safe link schemes in hrefs.
 export function safeUrl(u) {
   return /^(https?:|mailto:)/i.test(u || '') ? u : undefined;
@@ -28,14 +37,27 @@ export function safeUrl(u) {
 const Ctx = createContext(null);
 
 export function ContentProvider({ children }) {
-  const [content, setContent] = useState(DEFAULT_CONTENT);
+  // Avoid flashing old data.js content before the saved content arrives:
+  // render from cache right away if we have one, otherwise wait for the API
+  // (with a timeout, falling back to data.js if the API is slow or down).
+  const [cached] = useState(readCache);
+  const [content, setContent] = useState(cached || DEFAULT_CONTENT);
+  const [ready, setReady] = useState(!!cached);
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY));
 
   useEffect(() => {
-    fetch('/api/content')
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => { ctrl.abort(); setReady(true); }, FETCH_TIMEOUT_MS);
+    fetch('/api/content', { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d) setContent(normalize(d)); })
-      .catch(() => { /* keep defaults */ });
+      .then((d) => {
+        const next = d ? normalize(d) : DEFAULT_CONTENT;
+        setContent(next);
+        writeCache(next);
+      })
+      .catch(() => { /* keep cache or defaults */ })
+      .finally(() => { clearTimeout(timer); setReady(true); });
+    return () => { clearTimeout(timer); ctrl.abort(); };
   }, []);
 
   const logout = useCallback(() => { sessionStorage.removeItem(TOKEN_KEY); setToken(null); }, []);
@@ -59,6 +81,7 @@ export function ContentProvider({ children }) {
     if (r.status === 401) { logout(); throw new Error('Session expired. Log in again.'); }
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Save failed (${r.status})`);
     setContent(next);
+    writeCache(next);
   }, [token, logout]);
 
   const saveItem = useCallback((kind, value) => {
@@ -74,7 +97,7 @@ export function ContentProvider({ children }) {
   );
 
   return (
-    <Ctx.Provider value={{ content, isAdmin: !!token, login, logout, saveItem, removeItem }}>
+    <Ctx.Provider value={{ content, ready, isAdmin: !!token, login, logout, saveItem, removeItem }}>
       {children}
     </Ctx.Provider>
   );
