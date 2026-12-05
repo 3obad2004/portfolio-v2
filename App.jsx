@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useEffect, useMemo, useRef, useState } from 'react';
 import { m, AnimatePresence } from 'motion/react';
 import { NeuralField } from './NeuralField.jsx';
 import { RobotArm } from './RobotArm.jsx';
@@ -427,6 +427,26 @@ function useCommands() {
   ].filter(Boolean), [navigate, content, isAdmin, logout, edit, openInbox, email, github, linkedin]);
 }
 
+// If any part of a page crashes, show a way out instead of a blank screen.
+class ErrorBoundary extends Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(err) { console.error(err); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <section className="section notfound">
+        <p className="label">System fault</p>
+        <h2>Something went wrong on this page</h2>
+        <div className="cta">
+          <button className="btn primary" onClick={() => window.location.reload()}>Reload</button>
+          <a className="btn" href="/">Home</a>
+        </div>
+      </section>
+    );
+  }
+}
+
 const DETAIL = /^\/projects\/([^/]+)$/;
 const clean = (p) => p.replace(/\/+$/, '') || '/';
 
@@ -466,12 +486,14 @@ export function App() {
       <a className="skip" href="#main">{t('Skip to content')}</a>
       <ScrollProgress />
       {snow && base !== '/cv' && <Snow />}
-      {page ? (
-        <div className="page">
-          <PageBar />
-          <main id="main" tabIndex={-1}><page.Section full /></main>
-        </div>
-      ) : <Home />}
+      <ErrorBoundary key={base}>
+        {page ? (
+          <div className="page">
+            <PageBar />
+            <main id="main" tabIndex={-1}><page.Section full /></main>
+          </div>
+        ) : <Home />}
+      </ErrorBoundary>
       <AnimatePresence>
         {detail && (
           <ProjectDetail

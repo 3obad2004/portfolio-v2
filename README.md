@@ -11,7 +11,7 @@ Robotics, automation and AI portfolio with motion graphics: neural-network canva
 - **Share**: "Share portfolio" opens the phone's share sheet (WhatsApp, LinkedIn...) and copies the link on desktop.
 - **CV that passes ATS** at `/cv`: built from the portfolio content (admin edits update it), downloads as a real-text PDF (one column, standard headings, keywords in the file metadata), or prints.
 - **ATS analyzer** on the CV page: checks the CV's format, and scores how well it matches a pasted job description (matched and missing keywords, years and degree requirements).
-- **Robot arm follows the mouse** (inverse kinematics); click to close the gripper. Robot-style targeting cursor that locks onto buttons and cards.
+- **Pick-and-place simulation** in the hero: the robot arm follows the pointer inside the hero (inverse kinematics) and freezes when you leave it. Hold to close the gripper and pick up a ball, release to drop or throw it; balls have gravity, bounce and collide. Get all 5 into the basket. Works with touch too. Robot-style targeting cursor that locks onto buttons and cards.
 - **Terminal**: press <kbd>`</kbd> (or the Terminal button) for a ROS-style shell: `help`, `projects`, `open 2`, `contact`, `cv`, `rosrun arm dance`...
 - **System diagnostics** section: live sensor trace and real stats from the portfolio (most-used tech).
 - **Contact form** with spam protection (hidden field + 5 messages per hour per IP). Messages go to the admin **Inbox** (admin bar or Ctrl K).
