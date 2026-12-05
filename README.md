@@ -32,19 +32,24 @@ In admin mode every section gets **+ Add** and **Edit / Delete** buttons, and th
 contact section gets **Edit**. Changes are saved on the server, so every visitor
 sees them right away. Click **Exit** in the bar at the bottom to leave.
 
-The password is the `ADMIN_PASSWORD` environment variable. It is checked on the
-server and never shipped to the browser.
+The password itself is never stored, not in the repo and not on the server.
+The server only has a one-way scrypt hash of it in the `ADMIN_PASSWORD_HASH`
+environment variable. Logging in gives the browser a signed session token that
+expires after 12 hours; the password is not kept in the browser.
+
+### Set or change the password
+    npm run hash-password
+
+Type the new password; it prints an `ADMIN_PASSWORD_HASH=...` line. Changing it
+logs out every existing session.
 
 ### Locally
-Create `.env.local` (not committed) with:
-
-    ADMIN_PASSWORD=your-password
-
-`npm run dev` then runs the API too, and saves edits to `content.local.json`
-(also not committed).
+Put that line in `.env.local` (not committed). `npm run dev` then runs the API
+too, and saves edits to `content.local.json` (also not committed).
 
 ### On Vercel (one-time setup)
-1. Project > Settings > Environment Variables: add `ADMIN_PASSWORD`.
+1. Project > Settings > Environment Variables: add `ADMIN_PASSWORD_HASH` with
+   the value printed above.
 2. Project > Storage (or Marketplace): add **Upstash for Redis** (free plan) and
    connect it to the project. That adds the `KV_REST_API_URL` and
    `KV_REST_API_TOKEN` variables the API needs.

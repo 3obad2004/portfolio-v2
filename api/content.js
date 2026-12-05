@@ -17,9 +17,9 @@ const store = {
 export default async function handler(req, res) {
   try {
     const r = await handleContent(
-      { method: req.method, password: req.headers['x-admin-password'], body: req.body },
+      { method: req.method, authorization: req.headers.authorization, body: req.body },
       store,
-      process.env.ADMIN_PASSWORD,
+      process.env.ADMIN_PASSWORD_HASH,
     );
     send(res, r);
   } catch (e) {

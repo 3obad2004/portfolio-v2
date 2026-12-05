@@ -4,8 +4,8 @@ import fs from 'node:fs/promises';
 import { handleContent, handleLogin, send } from './api/_lib.js';
 
 // Local stand-in for the Vercel API: same logic, but content is kept in
-// content.local.json instead of Redis. Password comes from .env.local.
-function localApi(password) {
+// content.local.json instead of Redis. ADMIN_PASSWORD_HASH comes from .env.local.
+function localApi(passwordHash) {
   const file = new URL('./content.local.json', import.meta.url);
   const store = {
     get: async () => { try { return JSON.parse(await fs.readFile(file, 'utf8')); } catch { return null; } },
@@ -22,8 +22,8 @@ function localApi(password) {
         let body = null;
         try { body = raw ? JSON.parse(raw) : null; } catch { /* leave null */ }
         const r = path === '/api/login'
-          ? handleLogin({ method: req.method, body }, password)
-          : await handleContent({ method: req.method, body, password: req.headers['x-admin-password'] }, store, password);
+          ? await handleLogin({ method: req.method, body }, passwordHash)
+          : await handleContent({ method: req.method, body, authorization: req.headers.authorization }, store, passwordHash);
         send(res, r);
       });
     },
@@ -32,5 +32,5 @@ function localApi(password) {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  return { plugins: [react(), localApi(env.ADMIN_PASSWORD)] };
+  return { plugins: [react(), localApi(env.ADMIN_PASSWORD_HASH)] };
 });

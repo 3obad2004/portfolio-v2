@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import * as defaults from './data.js';
 
 const KINDS = ['projects', 'experience', 'skills', 'education'];
-const PW_KEY = 'adminPw';
+const TOKEN_KEY = 'adminToken'; // signed session token, never the password
 
 function newId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -29,7 +29,7 @@ const Ctx = createContext(null);
 
 export function ContentProvider({ children }) {
   const [content, setContent] = useState(DEFAULT_CONTENT);
-  const [password, setPassword] = useState(() => sessionStorage.getItem(PW_KEY));
+  const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY));
 
   useEffect(() => {
     fetch('/api/content')
@@ -38,27 +38,28 @@ export function ContentProvider({ children }) {
       .catch(() => { /* keep defaults */ });
   }, []);
 
-  const logout = useCallback(() => { sessionStorage.removeItem(PW_KEY); setPassword(null); }, []);
+  const logout = useCallback(() => { sessionStorage.removeItem(TOKEN_KEY); setToken(null); }, []);
 
   const login = useCallback(async (pw) => {
     const r = await fetch('/api/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw }),
     });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Login failed');
-    sessionStorage.setItem(PW_KEY, pw);
-    setPassword(pw);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.token) throw new Error(data.error || 'Login failed');
+    sessionStorage.setItem(TOKEN_KEY, data.token);
+    setToken(data.token);
   }, []);
 
   const save = useCallback(async (next) => {
     const r = await fetch('/api/content', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Password': password || '' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || ''}` },
       body: JSON.stringify(next),
     });
     if (r.status === 401) { logout(); throw new Error('Session expired. Log in again.'); }
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Save failed (${r.status})`);
     setContent(next);
-  }, [password, logout]);
+  }, [token, logout]);
 
   const saveItem = useCallback((kind, value) => {
     if (kind === 'links') return save({ ...content, links: value });
@@ -73,7 +74,7 @@ export function ContentProvider({ children }) {
   );
 
   return (
-    <Ctx.Provider value={{ content, isAdmin: !!password, login, logout, saveItem, removeItem }}>
+    <Ctx.Provider value={{ content, isAdmin: !!token, login, logout, saveItem, removeItem }}>
       {children}
     </Ctx.Provider>
   );
