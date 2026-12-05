@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hashPassword, handleLogin, handleContent } from './_lib.js';
+import { hashPassword, handleLogin, handleContent, handleMessage, withMeta } from './_lib.js';
 
 const PASSWORD = 'correct-horse-battery';
 const HASH = hashPassword(PASSWORD);
@@ -93,5 +93,69 @@ describe('saving content', () => {
     const r = await put(store, t, { ...CONTENT, links: { email: 'tab-b@x.y' }, _rev: 0 }); // tab B, stale
     expect(r.status).toBe(409);
     expect(r.json.latest).toEqual({ ...CONTENT, _rev: 1 });
+  });
+});
+
+describe('contact messages', () => {
+  function msgStore() {
+    const msgs = new Map(); const hits = new Map();
+    return {
+      hit: async (ip) => { hits.set(ip, (hits.get(ip) || 0) + 1); return hits.get(ip); },
+      add: async (m) => { msgs.set(m.id, m); },
+      list: async () => [...msgs.values()],
+      remove: async (id) => { msgs.delete(id); },
+    };
+  }
+  const good = { name: 'Recruiter', email: 'hr@company.com', message: 'Hello, we would like to talk.' };
+  const post = (store, body, ip = '1.1.1.1') => handleMessage({ method: 'POST', body, ip }, store, HASH);
+
+  it('accepts a valid message and only the admin can read it', async () => {
+    const store = msgStore();
+    expect((await post(store, good)).status).toBe(200);
+    expect((await handleMessage({ method: 'GET' }, store, HASH)).status).toBe(401);
+    const r = await handleMessage({ method: 'GET', authorization: await token() }, store, HASH);
+    expect(r.json).toHaveLength(1);
+    expect(r.json[0]).toMatchObject(good);
+  });
+  it('validates fields', async () => {
+    const store = msgStore();
+    expect((await post(store, { ...good, email: 'nope' })).status).toBe(400);
+    expect((await post(store, { ...good, message: 'hi' })).status).toBe(400);
+    expect((await post(store, { ...good, name: '' })).status).toBe(400);
+  });
+  it('silently drops bots that fill the honeypot', async () => {
+    const store = msgStore();
+    expect((await post(store, { ...good, website: 'http://spam' })).status).toBe(200);
+    expect(await store.list()).toHaveLength(0);
+  });
+  it('rate-limits per IP', async () => {
+    const store = msgStore();
+    for (let i = 0; i < 5; i++) expect((await post(store, good)).status).toBe(200);
+    expect((await post(store, good)).status).toBe(429);
+    expect((await post(store, good, '2.2.2.2')).status).toBe(200);
+  });
+  it('lets the admin delete a message', async () => {
+    const store = msgStore();
+    await post(store, good);
+    const t = await token();
+    const [m] = (await handleMessage({ method: 'GET', authorization: t }, store, HASH)).json;
+    expect((await handleMessage({ method: 'DELETE', authorization: t, query: { id: m.id } }, store, HASH)).status).toBe(200);
+    expect(await store.list()).toHaveLength(0);
+  });
+});
+
+describe('project share previews', () => {
+  const html = '<title>Site</title><meta name="description" content="x" /><meta property="og:title" content="Site" /><meta property="og:description" content="x" /><meta property="og:url" content="https://a/" /><link rel="canonical" href="https://a/" />';
+  it('puts the project into the meta tags', () => {
+    const out = withMeta(html, { title: 'Bot | Me', description: 'A robot', url: 'https://a/projects/bot' });
+    expect(out).toContain('<title>Bot | Me</title>');
+    expect(out).toContain('og:title" content="Bot | Me"');
+    expect(out).toContain('og:description" content="A robot"');
+    expect(out).toContain('canonical" href="https://a/projects/bot"');
+  });
+  it('escapes HTML so content cannot inject tags', () => {
+    const out = withMeta(html, { title: '"><script>alert(1)</script>', description: 'x' });
+    expect(out).not.toContain('<script>');
+    expect(out).toContain('&quot;&gt;&lt;script&gt;');
   });
 });

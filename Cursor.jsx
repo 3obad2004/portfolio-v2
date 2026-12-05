@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { reducedMotion } from './ui.jsx';
+import { play } from './sound.js';
 
 // Robot "targeting" cursor: a dot at the pointer, a reticle that follows with
 // a little lag and a live coordinate readout. Over links, buttons and cards the
@@ -65,6 +66,7 @@ export function Cursor() {
       if (t !== target) {
         target = t;
         label = t ? labelOf(t) : '';
+        if (t) play('tick');
         ring.current.classList.toggle('lock', !!t);
         hud.current.classList.toggle('lock', !!t);
       }

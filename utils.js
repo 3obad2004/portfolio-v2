@@ -34,3 +34,19 @@ export function withSlugs(list) {
     return { ...p, slug };
   });
 }
+
+// "+20 103 286 4266" / "01032864266" -> "https://wa.me/201032864266"
+// (Egyptian local numbers starting with 0 get the +20 country code).
+export function whatsappUrl(phone) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  else if (d.startsWith('0')) d = `20${d.slice(1)}`;
+  return d.length >= 10 ? `https://wa.me/${d}` : undefined;
+}
+
+// Project images/videos: https links or files in /public/media only.
+export function safeMedia(u) {
+  const s = String(u || '').trim();
+  return /^https:\/\/[^\s"'<>]+$/i.test(s) || /^\/media\/(?!.*\.\.)[\w\-./]+$/.test(s) ? s : undefined;
+}
+export const isVideo = (u) => /\.(mp4|webm|mov)(\?|#|$)/i.test(u || '');

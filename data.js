@@ -2,6 +2,9 @@ export const links = {
   email: 'abdelhamied935@gmail.com',
   github: 'https://github.com/3obad2004',
   linkedin: 'https://linkedin.com/in/abdelhamied-mohamed-239627311',
+  phone: '+20 103 286 4266', // also used for the WhatsApp button
+  facebook: 'https://www.facebook.com/abdelhamied.mohamed.244705',
+  aiPage: 'https://www.facebook.com/profile.php?id=61595123214430',
 };
 
 export const projects = [

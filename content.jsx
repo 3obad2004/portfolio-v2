@@ -119,7 +119,7 @@ export function ContentProvider({ children }) {
   );
 
   return (
-    <Ctx.Provider value={{ content, ready, isAdmin: !!token, login, logout, saveItem, removeItem }}>
+    <Ctx.Provider value={{ content, ready, isAdmin: !!token, token, login, logout, saveItem, removeItem }}>
       {children}
     </Ctx.Provider>
   );

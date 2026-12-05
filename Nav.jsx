@@ -3,6 +3,7 @@ import { m } from 'motion/react';
 import { Link, useRouter } from './router.jsx';
 import { useAdmin } from './Admin.jsx';
 import { Icons, ThemeToggle, SnowToggle, openPalette } from './ui.jsx';
+import { useT, LangToggle } from './i18n.jsx';
 
 export const NAV_LINKS = [
   { id: 'projects', to: '/projects', label: 'Projects' },
@@ -54,6 +55,7 @@ function PaletteButton() {
 // Floating glass dock: spring highlight follows hover, rests on the section
 // you're reading (scroll spy), hides on scroll down and returns on scroll up.
 export function Dock() {
+  const { t } = useT();
   const [hover, setHover] = useState(null);
   const [active, setActive] = useState(null);
   const [hidden, setHidden] = useState(false);
@@ -85,12 +87,12 @@ export function Dock() {
           const Ic = Icons[l.id];
           return (
             <Link key={l.id} to={l.to} data-id={l.id} className={current === l.id ? 'on' : ''}
-              onMouseEnter={() => setHover(l.id)} onFocus={() => setHover(l.id)} onBlur={() => setHover(null)} aria-label={l.label}>
+              onMouseEnter={() => setHover(l.id)} onFocus={() => setHover(l.id)} onBlur={() => setHover(null)} aria-label={t(l.label)}>
               {/* Motion: one shared highlight that springs from link to link */}
               {current === l.id && (
                 <m.span layoutId="dock-ind" className="dock-ind" transition={{ type: 'spring', stiffness: 420, damping: 32 }} />
               )}
-              <Ic /><span>{l.label}</span>
+              <Ic /><span>{t(l.label)}</span>
             </Link>
           );
         })}
@@ -98,6 +100,7 @@ export function Dock() {
       <div className="dock-actions">
         <PaletteButton />
         <SnowToggle />
+        <LangToggle />
         <ThemeToggle />
       </div>
     </header>
@@ -106,12 +109,14 @@ export function Dock() {
 
 // Top bar on the standalone pages (no main navbar there).
 export function PageBar() {
+  const { t } = useT();
   return (
     <div className="page-bar">
-      <Link to="/" className="btn">← Back</Link>
+      <Link to="/" className="btn">{t('← Back')}</Link>
       <div className="right">
         <PaletteButton />
         <SnowToggle />
+        <LangToggle />
         <ThemeToggle />
         <Logo />
       </div>

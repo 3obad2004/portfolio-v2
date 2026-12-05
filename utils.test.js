@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { safeUrl, uniqueList, slugify, withSlugs } from './utils.js';
+import { safeUrl, uniqueList, slugify, withSlugs, whatsappUrl, safeMedia } from './utils.js';
 
 describe('safeUrl', () => {
   it('allows http, https and mailto', () => {
@@ -35,5 +35,24 @@ describe('slugs', () => {
   it('keeps slugs unique and falls back to the id', () => {
     const out = withSlugs([{ id: 'a', name: 'Bot' }, { id: 'b', name: 'bot' }, { id: 'c', name: '!!' }]);
     expect(out.map((p) => p.slug)).toEqual(['bot', 'bot-2', 'c']);
+  });
+});
+
+describe('whatsappUrl', () => {
+  it('builds wa.me links from local or international numbers', () => {
+    expect(whatsappUrl('01032864266')).toBe('https://wa.me/201032864266');
+    expect(whatsappUrl('+20 103 286 4266')).toBe('https://wa.me/201032864266');
+    expect(whatsappUrl('0020 103 286 4266')).toBe('https://wa.me/201032864266');
+    expect(whatsappUrl('')).toBeUndefined();
+  });
+});
+
+describe('safeMedia', () => {
+  it('allows https links and /media files only', () => {
+    expect(safeMedia('https://i.imgur.com/a.png')).toBe('https://i.imgur.com/a.png');
+    expect(safeMedia('/media/demo.gif')).toBe('/media/demo.gif');
+    expect(safeMedia('http://x.com/a.png')).toBeUndefined();
+    expect(safeMedia('javascript:alert(1)')).toBeUndefined();
+    expect(safeMedia('/media/../secret')).toBeUndefined();
   });
 });

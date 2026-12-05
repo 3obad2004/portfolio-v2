@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { m, AnimatePresence } from 'motion/react';
 import { safeUrl } from './utils.js';
 import { Icons, copyText, shareLink, useFocusTrap } from './ui.jsx';
+import { Media } from './Media.jsx';
+import { play } from './sound.js';
+import { useT } from './i18n.jsx';
 
 const SWIPE_PX = 70;
 const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
@@ -12,6 +15,7 @@ export function ProjectDetail({ projects, slug, onClose, onGo }) {
   const boxRef = useRef(null);
   const titleId = useId();
   const [dir, setDir] = useState(0);
+  const { t, tf } = useT();
   useFocusTrap(boxRef);
 
   const i = projects.findIndex((p) => p.slug === slug || p.id === slug);
@@ -30,6 +34,7 @@ export function ProjectDetail({ projects, slug, onClose, onGo }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+  useEffect(() => { play('open'); return () => play('close'); }, []);
   useEffect(() => {
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
@@ -55,13 +60,13 @@ export function ProjectDetail({ projects, slug, onClose, onGo }) {
       >
         <div className="detail-top">
           <span className="num">{p ? `${String(i + 1).padStart(2, '0')} / ${String(projects.length).padStart(2, '0')}` : '404'}</span>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><Icons.close /></button>
+          <button className="icon-btn" onClick={onClose} aria-label={t('Close')}><Icons.close /></button>
         </div>
 
         {!p ? (
           <>
-            <h3 id={titleId}>Project not found</h3>
-            <p className="sub">It may have been renamed or removed.</p>
+            <h3 id={titleId}>{t('Project not found')}</h3>
+            <p className="sub">{t('It may have been renamed or removed.')}</p>
           </>
         ) : (
           <AnimatePresence mode="popLayout" initial={false} custom={dir}>
@@ -85,19 +90,20 @@ export function ProjectDetail({ projects, slug, onClose, onGo }) {
                 else if (s > SWIPE_PX) go(prev, -1);
               }}
             >
-              {p.tag && <span className="tag">{p.tag}</span>}
-              <h3 id={titleId}>{p.name}</h3>
-              {p.detail && <p className="detail-text">{p.detail}</p>}
+              {p.image && <Media src={p.image} alt={p.name} className="detail-media" />}
+              {p.tag && <span className="tag">{tf(p, 'tag')}</span>}
+              <h3 id={titleId}>{tf(p, 'name')}</h3>
+              {p.detail && <p className="detail-text">{tf(p, 'detail')}</p>}
               {p.stack?.length > 0 && (
                 <>
-                  <p className="detail-label">Built with</p>
+                  <p className="detail-label">{t('Built with')}</p>
                   <div className="chips">{p.stack.map((x, k) => <span key={`${k}-${x}`}>{x}</span>)}</div>
                 </>
               )}
               <div className="detail-actions">
-                {safeUrl(p.url) && <a className="btn primary" href={safeUrl(p.url)} target="_blank" rel="noreferrer">View project <span aria-hidden="true">↗</span></a>}
-                <button className="btn" onClick={() => shareLink({ title: p.name, text: p.detail, url })}><Icons.share />Share</button>
-                <button className="btn" onClick={() => copyText(url, 'Link copied')}><Icons.copy />Copy link</button>
+                {safeUrl(p.url) && <a className="btn primary" href={safeUrl(p.url)} target="_blank" rel="noreferrer">{t('View project')} <span aria-hidden="true">↗</span></a>}
+                <button className="btn" onClick={() => shareLink({ title: p.name, text: p.detail, url })}><Icons.share />{t('Share')}</button>
+                <button className="btn" onClick={() => copyText(url, t('Link copied'))}><Icons.copy />{t('Copy link')}</button>
               </div>
             </m.div>
           </AnimatePresence>
@@ -105,9 +111,9 @@ export function ProjectDetail({ projects, slug, onClose, onGo }) {
 
         {p && projects.length > 1 && (
           <div className="detail-nav">
-            <button className="btn" onClick={() => go(prev, -1)} disabled={!prev} aria-label="Previous project"><Icons.left /><span>{prev ? prev.name : 'Start'}</span></button>
-            <span className="swipe-hint" aria-hidden="true">swipe</span>
-            <button className="btn" onClick={() => go(next, 1)} disabled={!next} aria-label="Next project"><span>{next ? next.name : 'End'}</span><Icons.right /></button>
+            <button className="btn" onClick={() => go(prev, -1)} disabled={!prev} aria-label="Previous project"><Icons.left /><span>{prev ? tf(prev, 'name') : t('Start')}</span></button>
+            <span className="swipe-hint" aria-hidden="true">{t('swipe')}</span>
+            <button className="btn" onClick={() => go(next, 1)} disabled={!next} aria-label="Next project"><span>{next ? tf(next, 'name') : t('End')}</span><Icons.right /></button>
           </div>
         )}
       </m.div>

@@ -87,7 +87,7 @@ export function useSnowEnabled() {
 export function SnowToggle() {
   const on = useSnowEnabled();
   return (
-    <button className={`icon-btn${on ? ' on' : ''}`} onClick={toggleSnow} aria-pressed={on} aria-label={on ? 'Turn snow off' : 'Turn snow on'} title={on ? 'Snow: on' : 'Snow: off'}>
+    <button className={`icon-btn snow-btn${on ? ' on' : ''}`} onClick={toggleSnow} aria-pressed={on} aria-label={on ? 'Turn snow off' : 'Turn snow on'} title={on ? 'Snow: on' : 'Snow: off'}>
       <Icons.snow />
     </button>
   );
@@ -280,6 +280,18 @@ export const Icons = {
   snow: I(<><path d="M12 2v20M4.9 7l14.2 10M4.9 17 19.1 7" /><path d="m9.5 3.5 2.5 2 2.5-2M9.5 20.5l2.5-2 2.5 2M3.6 10.2l3.4.8-1.2 3M20.4 13.8l-3.4-.8 1.2-3M3.6 13.8l3.4-.8-1.2-3M20.4 10.2l-3.4.8 1.2 3" /></>),
   share: I(<><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></>),
   cursor: I(<><circle cx="12" cy="12" r="2" /><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4" /></>),
+  download: I(<><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></>),
+  print: I(<><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></>),
+  scan: I(<><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" /><path d="M7 12h10" /></>),
+  terminal: I(<><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m6 9 3 3-3 3M12 15h6" /></>),
+  inbox: I(<><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1Z" /></>),
+  send: I(<><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></>),
+  cv: I(<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></>),
+  globe: I(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>),
+  sound: I(<><path d="M11 5 6 9H2v6h4l5 4Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /></>),
+  whatsapp: I(<><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.4Z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1a4 4 0 0 1-2-2l1-1-1-2Z" /></>),
+  facebook: I(<path d="M15 3h-2.5A3.5 3.5 0 0 0 9 6.5V9H6.5v3.5H9V21h3.5v-8.5H15l.5-3.5h-3V7a1 1 0 0 1 1-1H15Z" />),
+  bot: I(<><rect x="4" y="8" width="16" height="12" rx="3" /><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6" /><circle cx="12" cy="3" r="1" /></>),
   up: I(<><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></>),
   left: I(<path d="m15 18-6-6 6-6" />),
   right: I(<path d="m9 18 6-6-6-6" />),

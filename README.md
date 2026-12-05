@@ -9,6 +9,17 @@ Robotics, automation and AI portfolio with motion graphics: neural-network canva
 - **Made for phones**: the navbar sits at the bottom within thumb reach, project details open as a bottom sheet, category filters scroll sideways, the pipeline turns vertical, and there's a back-to-top button. It also respects notches and home bars (safe areas).
 - **Installable**: "Add to Home Screen" on iPhone or "Install app" on Android/Chrome gives it its own icon and full-screen view.
 - **Share**: "Share portfolio" opens the phone's share sheet (WhatsApp, LinkedIn...) and copies the link on desktop.
+- **CV that passes ATS** at `/cv`: built from the portfolio content (admin edits update it), downloads as a real-text PDF (one column, standard headings, keywords in the file metadata), or prints.
+- **ATS analyzer** on the CV page: checks the CV's format, and scores how well it matches a pasted job description (matched and missing keywords, years and degree requirements).
+- **Robot arm follows the mouse** (inverse kinematics); click to close the gripper. Robot-style targeting cursor that locks onto buttons and cards.
+- **Terminal**: press <kbd>`</kbd> (or the Terminal button) for a ROS-style shell: `help`, `projects`, `open 2`, `contact`, `cv`, `rosrun arm dance`...
+- **System diagnostics** section: live sensor trace and real stats from the portfolio (most-used tech).
+- **Contact form** with spam protection (hidden field + 5 messages per hour per IP). Messages go to the admin **Inbox** (admin bar or Ctrl K).
+- **Arabic / English** with full right-to-left layout (ع button). Default content is translated; in admin mode every text field has an optional Arabic version.
+- **Project images/GIFs/videos**: add a link in the project editor (https, or a file you put in `public/media/`).
+- **Share previews per project**: `/projects/<name>` links show that project's title and description on WhatsApp, LinkedIn, etc.
+- **Sound effects** (off by default) and a secret: type `robot`, or the Konami code.
+- **Visitor stats** with Vercel Web Analytics (turn it on once in the Vercel dashboard: Project → Analytics → Enable).
 - Light/dark mode, optional snow, a command palette (Ctrl/⌘ K), and admin mode (below).
 
 ## Run locally

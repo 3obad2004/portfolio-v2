@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { LazyMotion, MotionConfig } from 'motion/react';
+import { Analytics } from '@vercel/analytics/react';
 import { App } from './App.jsx';
 import { RouterProvider } from './router.jsx';
 import { ContentProvider } from './content.jsx';
@@ -16,6 +17,7 @@ createRoot(document.getElementById('root')).render(
       <ContentProvider>
         <AdminProvider>
           <App />
+          <Analytics />
         </AdminProvider>
       </ContentProvider>
     </RouterProvider>

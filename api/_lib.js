@@ -100,9 +100,69 @@ export async function handleLogin({ method, body }, storedHash) {
   return { status: 200, json: { ok: true, token: makeToken(storedHash) } };
 }
 
+// Contact form messages. Anyone can POST (with spam limits); only the admin
+// can read or delete them.
+//
+// store: {
+//   hit(ip): Promise<number>   // requests from this IP in the current hour
+//   add(msg), list(): Promise<msg[]>, remove(id)
+// }
+const MAX_PER_HOUR = 5;
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+
+export async function handleMessage({ method, authorization, body, ip, query }, store, storedHash) {
+  if (method === 'POST') {
+    const b = body || {};
+    if (b.website) return { status: 200, json: { ok: true } }; // honeypot: bots fill hidden fields
+    const name = String(b.name || '').trim();
+    const email = String(b.email || '').trim();
+    const message = String(b.message || '').trim();
+    if (!name || name.length > 100) return { status: 400, json: { error: 'Please enter your name.' } };
+    if (!EMAIL_RE.test(email) || email.length > 254) return { status: 400, json: { error: 'Please enter a valid email.' } };
+    if (message.length < 10 || message.length > 3000) return { status: 400, json: { error: 'Message should be 10 to 3000 characters.' } };
+    if ((await store.hit(ip || 'unknown')) > MAX_PER_HOUR) return { status: 429, json: { error: 'Too many messages. Please try again later.' } };
+    const id = `${Date.now().toString(36)}${randomBytes(4).toString('hex')}`;
+    await store.add({ id, name, email, message, at: new Date().toISOString() });
+    return { status: 200, json: { ok: true } };
+  }
+  if (method === 'GET' || method === 'DELETE') {
+    if (!storedHash) return NOT_SET;
+    if (!tokenOk(bearer(authorization), storedHash)) return { status: 401, json: { error: 'Not logged in' } };
+    if (method === 'DELETE') {
+      const id = String(query?.id || '');
+      if (!/^[a-z0-9]{1,40}$/.test(id)) return { status: 400, json: { error: 'Bad id' } };
+      await store.remove(id);
+      return { status: 200, json: { ok: true } };
+    }
+    const list = await store.list();
+    return { status: 200, json: list.sort((a, b2) => (a.at < b2.at ? 1 : -1)) };
+  }
+  return { status: 405, json: { error: 'Method not allowed' } };
+}
+
 export function send(res, r) {
   res.statusCode = r.status;
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(r.json));
+}
+
+// Share previews for /projects/<slug>: the page is the normal app, but with
+// the project's own title and description in the meta tags, so links shared
+// on WhatsApp, LinkedIn, etc. show the project instead of the generic card.
+const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+export function withMeta(html, { title, description, url }) {
+  const t = escHtml(title);
+  const d = escHtml(String(description || '').slice(0, 200));
+  const set = (re, val) => { html = html.replace(re, (m, a, b) => `${a}${val}${b}`); };
+  set(/(<title>)[^<]*(<\/title>)/, t);
+  set(/(<meta property="og:title" content=")[^"]*(")/, t);
+  set(/(<meta name="description" content=")[^"]*(")/, d);
+  set(/(<meta property="og:description" content=")[^"]*(")/, d);
+  if (url) {
+    set(/(<meta property="og:url" content=")[^"]*(")/, escHtml(url));
+    set(/(<link rel="canonical" href=")[^"]*(")/, escHtml(url));
+  }
+  return html;
 }

@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs/promises';
-import { handleContent, handleLogin, send } from './api/_lib.js';
+import { handleContent, handleLogin, handleMessage, send } from './api/_lib.js';
 import { links, profile, education } from './data.js';
 
 // Fills the site URL into index.html at build time (SEO / share previews).
@@ -58,20 +58,32 @@ function localApi(passwordHash) {
       return { ok: true, rev: cache.rev };
     },
   };
+  // Contact messages: kept in memory while the dev server runs.
+  const msgs = new Map(); const hits = new Map();
+  const msgStore = {
+    hit: async (ip) => { hits.set(ip, (hits.get(ip) || 0) + 1); return hits.get(ip); },
+    add: async (m) => { msgs.set(m.id, m); },
+    list: async () => [...msgs.values()],
+    remove: async (id) => { msgs.delete(id); },
+  };
   return {
     name: 'local-api',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const path = req.url.split('?')[0];
-        if (path !== '/api/content' && path !== '/api/login') return next();
+        if (!['/api/content', '/api/login', '/api/message'].includes(path)) return next();
         let raw = '';
         for await (const chunk of req) raw += chunk;
         let body = null;
         try { body = raw ? JSON.parse(raw) : null; } catch { /* leave null */ }
         try {
+          const authorization = req.headers.authorization;
+          const query = Object.fromEntries(new URLSearchParams(req.url.split('?')[1] || ''));
           const r = path === '/api/login'
             ? await handleLogin({ method: req.method, body }, passwordHash)
-            : await handleContent({ method: req.method, body, authorization: req.headers.authorization }, store, passwordHash);
+            : path === '/api/message'
+              ? await handleMessage({ method: req.method, body, authorization, query, ip: req.socket.remoteAddress }, msgStore, passwordHash)
+              : await handleContent({ method: req.method, body, authorization }, store, passwordHash);
           send(res, r);
         } catch (e) {
           // Never let an API error take down the dev server.
