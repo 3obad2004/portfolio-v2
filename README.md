@@ -1,5 +1,7 @@
 # Abdelhamied Mohamed, Portfolio v2
 
+**Live site: https://abdelhamied-mohamed.vercel.app**
+
 Robotics, automation and AI portfolio with motion graphics: neural-network canvas, animated robot arm, automation-flow animation, scroll reveals. React + Vite, plain CSS and canvas, no animation library.
 
 ## Run locally
