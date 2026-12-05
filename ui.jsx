@@ -1,0 +1,242 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+
+export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Theme ---------- */
+export const getTheme = () => document.documentElement.dataset.theme || 'dark';
+
+// Switch theme with a circular reveal that starts from the click point.
+export function toggleTheme(e) {
+  const next = getTheme() === 'dark' ? 'light' : 'dark';
+  const root = document.documentElement;
+  const apply = () => {
+    root.dataset.theme = next;
+    localStorage.setItem('theme', next);
+    window.dispatchEvent(new Event('themechange'));
+  };
+  if (!document.startViewTransition || reducedMotion()) return apply();
+  const x = e?.clientX ?? window.innerWidth / 2;
+  const y = e?.clientY ?? 0;
+  const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  root.dataset.vt = 'theme';
+  const t = document.startViewTransition(apply);
+  t.ready.then(() => root.animate(
+    { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+    { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' },
+  ));
+  t.finished.finally(() => { delete root.dataset.vt; });
+}
+
+export function useTheme() {
+  const [theme, setTheme] = useState(getTheme);
+  useEffect(() => {
+    const on = () => setTheme(getTheme());
+    window.addEventListener('themechange', on);
+    return () => window.removeEventListener('themechange', on);
+  }, []);
+  return theme;
+}
+
+export function ThemeToggle() {
+  const theme = useTheme();
+  return (
+    <button className="icon-btn" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title="Toggle theme">
+      <svg className="theme-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <mask id="moon-cut">
+          <rect width="24" height="24" fill="#fff" />
+          <circle className="moon-mask" cx="17" cy="7" r="6" fill="#000" />
+        </mask>
+        <circle className="core" cx="12" cy="12" r="5" fill="currentColor" stroke="none" mask="url(#moon-cut)" />
+        <g className="sun-rays">
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+            <line key={a} x1="12" y1="2.5" x2="12" y2="4.5" transform={`rotate(${a} 12 12)`} />
+          ))}
+        </g>
+      </svg>
+    </button>
+  );
+}
+
+/* ---------- Toast ---------- */
+export const toast = (msg) => window.dispatchEvent(new CustomEvent('toast', { detail: msg }));
+
+export function Toaster() {
+  const [t, setT] = useState(null);
+  useEffect(() => {
+    let timer;
+    const on = (e) => { setT({ msg: e.detail, k: Date.now() }); clearTimeout(timer); timer = setTimeout(() => setT(null), 2200); };
+    window.addEventListener('toast', on);
+    return () => { window.removeEventListener('toast', on); clearTimeout(timer); };
+  }, []);
+  return t ? <div key={t.k} className="toast" role="status">{t.msg}</div> : null;
+}
+
+export async function copyText(text, label = 'Copied') {
+  try { await navigator.clipboard.writeText(text); toast(`${label} ✓`); } catch { toast('Copy failed'); }
+}
+
+/* ---------- Motion helpers ---------- */
+
+// Word-by-word heading reveal (animates when an ancestor gets .in).
+export function SplitText({ text, now }) {
+  const words = String(text).split(' ');
+  return (
+    <span className={`split${now ? ' now' : ''}`} aria-label={text}>
+      {words.map((w, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && ' '}
+          <span className="w" aria-hidden="true"><span style={{ '--i': i }}>{w}</span></span>
+        </React.Fragment>
+      ))}
+    </span>
+  );
+}
+
+// Number that counts up the first time it scrolls into view.
+export function CountUp({ value, from = 0, duration = 1300 }) {
+  const ref = useRef(null);
+  const [n, setN] = useState(() => (reducedMotion() ? value : from));
+  useEffect(() => {
+    if (reducedMotion()) { setN(value); return undefined; }
+    let raf = 0;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const tick = (t) => {
+        const p = Math.min(1, (t - t0) / duration);
+        setN(Math.round(from + (value - from) * (1 - (1 - p) ** 3)));
+        if (p < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    });
+    io.observe(ref.current);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); };
+  }, [value, from, duration]);
+  return <b ref={ref}>{n}</b>;
+}
+
+// One global listener: feeds cursor position to .spot elements (glow) and .tilt cards (3D tilt).
+export function useSpotlight() {
+  useEffect(() => {
+    if (reducedMotion()) return undefined;
+    const on = (e) => {
+      const el = e.target.closest?.('.spot');
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      el.style.setProperty('--mx', `${x}px`);
+      el.style.setProperty('--my', `${y}px`);
+      if (el.classList.contains('tilt')) {
+        el.style.setProperty('--ry', `${((x / r.width) - 0.5) * 7}deg`);
+        el.style.setProperty('--rx', `${(0.5 - (y / r.height)) * 7}deg`);
+      }
+    };
+    window.addEventListener('pointermove', on, { passive: true });
+    return () => window.removeEventListener('pointermove', on);
+  }, []);
+}
+
+// 0..1 scroll progress of the whole page.
+export function useScrollProgress() {
+  const [p, setP] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        setP(max > 0 ? window.scrollY / max : 0);
+      });
+    };
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', on);
+    return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on); cancelAnimationFrame(raf); };
+  }, []);
+  return p;
+}
+
+export function ScrollProgress() {
+  const p = useScrollProgress();
+  return <div className="progress" style={{ transform: `scaleX(${p})` }} aria-hidden="true" />;
+}
+
+/* ---------- Icons ---------- */
+const I = (d) => (props) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>{d}</svg>
+);
+export const Icons = {
+  home: I(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /></>),
+  projects: I(<><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>),
+  experience: I(<><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></>),
+  skills: I(<><path d="m8 6-6 6 6 6" /><path d="m16 6 6 6-6 6" /></>),
+  contact: I(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>),
+  search: I(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>),
+  theme: I(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>),
+  copy: I(<><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></>),
+  link: I(<><path d="M7 17 17 7" /><path d="M8 7h9v9" /></>),
+  exit: I(<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>),
+};
+
+/* ---------- Command palette (Ctrl/Cmd + K) ---------- */
+export const openPalette = () => window.dispatchEvent(new Event('open-palette'));
+
+export function CommandPalette({ commands }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(0);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen((o) => !o); }
+    };
+    const onOpen = () => setOpen(true);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('open-palette', onOpen);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('open-palette', onOpen); };
+  }, []);
+
+  useEffect(() => { if (open) { setQ(''); setSel(0); } }, [open]);
+
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return s ? commands.filter((c) => `${c.label} ${c.group}`.toLowerCase().includes(s)) : commands;
+  }, [q, commands]);
+
+  if (!open) return null;
+
+  const run = (c, e) => { flushSync(() => setOpen(false)); c.run(e); };
+  const onKey = (e) => {
+    if (e.key === 'Escape') setOpen(false);
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setSel((i) => Math.min(list.length - 1, i + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((i) => Math.max(0, i - 1)); }
+    else if (e.key === 'Enter' && list[sel]) { e.preventDefault(); run(list[sel]); }
+  };
+
+  let lastGroup = null;
+  return (
+    <div className="pal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+      <div className="pal" role="dialog" aria-modal="true" aria-label="Command palette">
+        <input autoFocus placeholder="Type a command or search..." value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} onKeyDown={onKey} />
+        <ul role="listbox">
+          {list.length === 0 && <li className="group">No results</li>}
+          {list.map((c, i) => {
+            const head = c.group !== lastGroup ? (lastGroup = c.group) : null;
+            const Ic = Icons[c.icon] || Icons.link;
+            return (
+              <React.Fragment key={c.label}>
+                {head && <li className="group" aria-hidden="true">{head}</li>}
+                <li role="option" aria-selected={i === sel} className={i === sel ? 'on' : ''} onMouseEnter={() => setSel(i)} onClick={(e) => run(c, e)}>
+                  <Ic />{c.label}{c.hint && <kbd>{c.hint}</kbd>}
+                </li>
+              </React.Fragment>
+            );
+          })}
+        </ul>
+        <div className="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> run</span><span><kbd>Esc</kbd> close</span></div>
+      </div>
+    </div>
+  );
+}

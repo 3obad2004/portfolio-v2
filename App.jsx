@@ -1,12 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { NeuralField } from './NeuralField.jsx';
 import { RobotArm } from './RobotArm.jsx';
 import { Pipeline } from './Pipeline.jsx';
 import { useContent, safeUrl } from './content.jsx';
 import { useRouter, Link } from './router.jsx';
 import { useAdmin, AddButton, ItemTools } from './Admin.jsx';
+import { Dock, PageBar, NAV_LINKS } from './Nav.jsx';
+import {
+  CommandPalette, Toaster, ScrollProgress, SplitText, CountUp, Icons,
+  useSpotlight, toggleTheme, copyText,
+} from './ui.jsx';
 
 const roles = ['Robotics Engineer', 'Automation Builder', 'AI Developer', 'Computer Vision'];
+const HOME_PROJECTS = 3; // home shows a preview, the Projects page shows all
 
 // Re-runs when the page or content changes so newly added items also animate in.
 function useReveal(deps) {
@@ -36,60 +42,72 @@ function Typed() {
   return <span className="typed">{txt}<i className="caret" /></span>;
 }
 
-// Double-click the logo to open admin mode.
-function Logo() {
-  const { openLogin } = useAdmin();
-  return (
-    <Link to="/" className="logo" onDoubleClick={openLogin} title="AM">
-      <span className="logo-dot" />AM
-    </Link>
-  );
-}
-
-function SectionHead({ label, title, kind, addLabel }) {
+function SectionHead({ label, title, kind, addLabel, more }) {
   return (
     <>
       <p className="label reveal">{label}</p>
       <div className="section-head reveal">
-        <h2>{title}</h2>
-        {kind && <AddButton kind={kind} label={addLabel} />}
+        <h2><SplitText text={title} /></h2>
+        <div className="head-actions">
+          {kind && <AddButton kind={kind} label={addLabel} />}
+          {more && <Link to={more.to} className="more">{more.label} <span aria-hidden="true">→</span></Link>}
+        </div>
       </div>
     </>
   );
 }
 
-function ProjectsSection() {
+function ProjectsSection({ full }) {
   const { content } = useContent();
+  const [tag, setTag] = useState('All');
+  const [q, setQ] = useState('');
+  const all = content.projects.map((p, i) => ({ ...p, num: i + 1 }));
+  const tags = ['All', ...new Set(all.map((p) => p.tag).filter(Boolean))];
+  const s = q.trim().toLowerCase();
+  const list = full
+    ? all.filter((p) => (tag === 'All' || p.tag === tag)
+      && (!s || `${p.name} ${p.tag} ${p.detail} ${(p.stack || []).join(' ')}`.toLowerCase().includes(s)))
+    : all.slice(0, HOME_PROJECTS);
+  const more = !full && all.length > HOME_PROJECTS ? { to: '/projects', label: `All ${all.length} projects` } : null;
+
   return (
     <section id="projects" className="section">
-      <SectionHead label="Projects" title="Key projects" kind="projects" addLabel="Add project" />
+      <SectionHead label="Projects" title="Key projects" kind="projects" addLabel="Add project" more={more} />
+      {full && (
+        <div className="filters">
+          {tags.map((t) => <button key={t} className={t === tag ? 'on' : ''} onClick={() => setTag(t)}>{t}</button>)}
+          <input type="search" placeholder="Search projects or tech..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search projects" />
+        </div>
+      )}
       <div className="grid">
-        {content.projects.map((p, i) => (
-          <article key={p.id} className="card reveal" style={{ '--d': `${i * 70}ms` }}>
+        {list.map((p, i) => (
+          <article key={`${p.id}-${full ? tag + s : ''}`} className={`card spot tilt ${full ? 'in pop' : 'reveal'}`} style={{ '--d': `${i * 70}ms` }}>
             <div className="card-top">
-              <span className="num">{String(i + 1).padStart(2, '0')}</span>
+              <span className="num">{String(p.num).padStart(2, '0')}</span>
               {p.tag && <span className="tag">{p.tag}</span>}
             </div>
             <h3>{p.name}</h3>
             <p>{p.detail}</p>
-            {p.stack?.length > 0 && <div className="chips">{p.stack.map((s) => <span key={s}>{s}</span>)}</div>}
-            {safeUrl(p.url) && <a className="card-link" href={safeUrl(p.url)} target="_blank" rel="noreferrer">View project ↗</a>}
+            {p.stack?.length > 0 && <div className="chips">{p.stack.map((x) => <span key={x}>{x}</span>)}</div>}
+            {safeUrl(p.url) && <a className="card-link" href={safeUrl(p.url)} target="_blank" rel="noreferrer">View project <span aria-hidden="true">↗</span></a>}
             <ItemTools kind="projects" item={p} />
           </article>
         ))}
       </div>
+      {full && list.length === 0 && <p className="empty">No projects match that filter.</p>}
     </section>
   );
 }
 
-function ExperienceSection() {
+function ExperienceSection({ full }) {
   const { content } = useContent();
   return (
     <section id="experience" className="section">
-      <SectionHead label="Experience" title="Experience and training" kind="experience" addLabel="Add experience" />
+      <SectionHead label="Experience" title="Experience and training" kind="experience" addLabel="Add experience"
+        more={full ? null : { to: '/experience', label: 'Open page' }} />
       <ol className="timeline">
-        {content.experience.map((e) => (
-          <li key={e.id} className="reveal">
+        {content.experience.map((e, i) => (
+          <li key={e.id} className="reveal" style={{ '--d': `${i * 80}ms` }}>
             <span className="dot" />
             <span className="when">{e.when}</span>
             <h3>{e.role} <em>{e.org}</em></h3>
@@ -102,24 +120,25 @@ function ExperienceSection() {
   );
 }
 
-function SkillsSection() {
+function SkillsSection({ full }) {
   const { content } = useContent();
   const all = content.skills.flatMap((g) => g.items || []);
   return (
     <section id="skills" className="section">
-      <SectionHead label="Skills" title="Technical skills" kind="skills" addLabel="Add skill group" />
+      <SectionHead label="Skills" title="Technical skills" kind="skills" addLabel="Add skill group"
+        more={full ? null : { to: '/skills', label: 'Open page' }} />
       <div className="skills">
-        {content.skills.map((g) => (
-          <div key={g.id} className="skill reveal">
+        {content.skills.map((g, i) => (
+          <div key={g.id} className="skill spot reveal" style={{ '--d': `${i * 60}ms` }}>
             <h4>{g.group}</h4>
-            <div className="chips">{(g.items || []).map((s) => <span key={s}>{s}</span>)}</div>
+            <div className="chips">{(g.items || []).map((x) => <span key={x}>{x}</span>)}</div>
             <ItemTools kind="skills" item={g} />
           </div>
         ))}
       </div>
       {all.length > 0 && (
         <div className="marquee" aria-hidden="true">
-          <div>{[...all, ...all].map((s, i) => <span key={i}>{s}</span>)}</div>
+          <div>{[...all, ...all].map((x, i) => <span key={i}>{x}</span>)}</div>
         </div>
       )}
     </section>
@@ -133,12 +152,12 @@ function EducationSection() {
       <SectionHead label="Education" title="Education" kind="education" addLabel="Add education" />
       <div className="edu">
         {content.education.map((e) => (
-          <div key={e.id} className="reveal">
+          <div key={e.id} className="spot reveal">
             <h3>{e.name}</h3><p>{e.detail}</p>
             <ItemTools kind="education" item={e} />
           </div>
         ))}
-        <div className="reveal"><h3>Languages</h3><p>Arabic (native), English (fluent).</p></div>
+        <div className="spot reveal"><h3>Languages</h3><p>Arabic (native), English (fluent).</p></div>
       </div>
     </section>
   );
@@ -149,11 +168,12 @@ function ContactSection() {
   return (
     <section id="contact" className="section contact reveal">
       <p className="label">Contact</p>
-      <h2>Let's build something that moves</h2>
+      <h2><SplitText text="Let's build something that moves" /></h2>
       <div className="cta center">
-        {links.email && <a className="btn primary" href={`mailto:${links.email}`}>{links.email}</a>}
-        {safeUrl(links.github) && <a className="btn" href={safeUrl(links.github)} target="_blank" rel="noreferrer">GitHub</a>}
-        {safeUrl(links.linkedin) && <a className="btn" href={safeUrl(links.linkedin)} target="_blank" rel="noreferrer">LinkedIn</a>}
+        {links.email && <a className="btn primary" href={`mailto:${links.email}`}><Icons.contact />{links.email}</a>}
+        {links.email && <button className="btn" onClick={() => copyText(links.email, 'Email copied')}><Icons.copy />Copy email</button>}
+        {safeUrl(links.github) && <a className="btn" href={safeUrl(links.github)} target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>}
+        {safeUrl(links.linkedin) && <a className="btn" href={safeUrl(links.linkedin)} target="_blank" rel="noreferrer">LinkedIn <span aria-hidden="true">↗</span></a>}
       </div>
       {links.location && <p className="foot">{links.location}</p>}
       <div className="tools-center"><ItemTools kind="links" item={links} noDelete /></div>
@@ -165,32 +185,25 @@ function Home() {
   const { content } = useContent();
   return (
     <>
-      <nav className="nav">
-        <Logo />
-        <div>
-          <Link to="/projects">Projects</Link>
-          <Link to="/experience">Experience</Link>
-          <Link to="/skills">Skills</Link>
-          <Link to="/contact">Contact</Link>
-        </div>
-      </nav>
+      <Dock />
 
       <header id="top" className="hero">
+        <div className="aurora" aria-hidden="true"><span /><span /><span /></div>
         <NeuralField />
         <div className="hero-inner">
           <div className="hero-copy">
-            <p className="eyebrow"><span className="pulse" /> System online</p>
+            <p className="eyebrow"><span className="pulse" /> System online · Open to opportunities</p>
             <h1>Abdelhamied<br />Mohamed</h1>
             <p className="role">&gt; <Typed /></p>
-            <p className="lede">Third-year Computer Science student at Helwan National University, majoring in Robotics and AI. I build AI systems, embedded robotics and full-stack software, from LLM chatbots and vision pipelines to control loops.</p>
+            <p className="lede">Final-year Computer Science student at Helwan National University, majoring in Robotics and AI. I build AI systems, embedded robotics and full-stack software, from LLM chatbots and vision pipelines to control loops.</p>
             <div className="cta">
-              <a className="btn primary" href="#projects">See my work</a>
+              <Link className="btn primary" to="/projects">See my work <span aria-hidden="true">→</span></Link>
               <a className="btn" href={`mailto:${content.links.email}`}>Get in touch</a>
             </div>
             <ul className="stats">
-              <li><b>{content.projects.length}</b><span>key projects</span></li>
-              <li><b>{content.experience.length}</b><span>industry roles</span></li>
-              <li><b>2027</b><span>B.Sc. expected</span></li>
+              <li><CountUp value={content.projects.length} /><span>key projects</span></li>
+              <li><CountUp value={content.experience.length} /><span>industry roles</span></li>
+              <li><CountUp value={2027} from={2020} /><span>B.Sc. expected</span></li>
             </ul>
           </div>
           <div className="hero-art"><RobotArm /></div>
@@ -200,7 +213,7 @@ function Home() {
 
       <section id="pipeline" className="section reveal">
         <p className="label">Automation loop</p>
-        <h2>From signal to action</h2>
+        <h2><SplitText text="From signal to action" /></h2>
         <p className="sub">The pattern behind most of my work: sense the world, run it through a model, then act on the result.</p>
         <Pipeline />
       </section>
@@ -214,30 +227,59 @@ function Home() {
   );
 }
 
-// Standalone pages opened from the navbar: no navbar, just a back button.
+// Standalone pages opened from the navbar: no main navbar, just a top bar with Back.
 const PAGES = {
-  '/projects': ProjectsSection,
-  '/experience': ExperienceSection,
-  '/skills': SkillsSection,
-  '/contact': ContactSection,
+  '/projects': { Section: ProjectsSection, title: 'Projects' },
+  '/experience': { Section: ExperienceSection, title: 'Experience' },
+  '/skills': { Section: SkillsSection, title: 'Skills' },
+  '/contact': { Section: ContactSection, title: 'Contact' },
 };
+const BASE_TITLE = 'Abdelhamied Mohamed | Robotics, Automation & AI';
 
-function Page({ Section }) {
-  return (
-    <div className="page">
-      <div className="page-bar">
-        <Link to="/" className="btn">← Back</Link>
-        <Logo />
-      </div>
-      <Section />
-    </div>
-  );
+function useCommands() {
+  const { navigate } = useRouter();
+  const { content, isAdmin, logout } = useContent();
+  const { edit } = useAdmin();
+  const { email, github, linkedin } = content.links;
+  return useMemo(() => [
+    { group: 'Go to', label: 'Home', icon: 'home', run: () => navigate('/') },
+    ...NAV_LINKS.map((l) => ({ group: 'Go to', label: `${l.label} page`, icon: l.id, run: () => navigate(l.to) })),
+    { group: 'Actions', label: 'Toggle light / dark mode', icon: 'theme', run: (e) => toggleTheme(e?.clientX ? e : undefined) },
+    email && { group: 'Actions', label: 'Copy email address', icon: 'copy', run: () => copyText(email, 'Email copied') },
+    email && { group: 'Actions', label: 'Send an email', icon: 'contact', run: () => { window.location.href = `mailto:${email}`; } },
+    safeUrl(github) && { group: 'Links', label: 'Open GitHub', icon: 'link', run: () => window.open(github, '_blank', 'noopener') },
+    safeUrl(linkedin) && { group: 'Links', label: 'Open LinkedIn', icon: 'link', run: () => window.open(linkedin, '_blank', 'noopener') },
+    ...(isAdmin ? [
+      { group: 'Admin', label: 'Add project', icon: 'projects', run: () => edit('projects') },
+      { group: 'Admin', label: 'Add experience', icon: 'experience', run: () => edit('experience') },
+      { group: 'Admin', label: 'Add skill group', icon: 'skills', run: () => edit('skills') },
+      { group: 'Admin', label: 'Edit contact info', icon: 'contact', run: () => edit('links', content.links) },
+      { group: 'Admin', label: 'Exit admin mode', icon: 'exit', run: logout },
+    ] : []),
+  ].filter(Boolean), [navigate, content, isAdmin, logout, edit, email, github, linkedin]);
 }
 
 export function App() {
   const { path } = useRouter();
   const { content } = useContent();
+  const commands = useCommands();
   useReveal([path, content]);
-  const Section = PAGES[path.replace(/\/+$/, '') || '/'];
-  return Section ? <Page Section={Section} /> : <Home />;
+  useSpotlight();
+
+  const page = PAGES[path.replace(/\/+$/, '') || '/'];
+  useEffect(() => { document.title = page ? `${page.title} | Abdelhamied Mohamed` : BASE_TITLE; }, [page]);
+
+  return (
+    <>
+      <ScrollProgress />
+      {page ? (
+        <div className="page">
+          <PageBar />
+          <page.Section full />
+        </div>
+      ) : <Home />}
+      <CommandPalette commands={commands} />
+      <Toaster />
+    </>
+  );
 }

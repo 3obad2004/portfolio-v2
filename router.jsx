@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 const Ctx = createContext(null);
 
@@ -11,10 +12,18 @@ export function RouterProvider({ children }) {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
+  // Page changes animate with the View Transitions API where supported.
   const navigate = useCallback((to) => {
-    if (to !== window.location.pathname) window.history.pushState(null, '', to);
-    setPath(to);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    const same = to === window.location.pathname;
+    if (!same) window.history.pushState(null, '', to);
+    const go = () => {
+      flushSync(() => setPath(to));
+      window.scrollTo({ top: 0, behavior: same ? 'smooth' : 'instant' });
+    };
+    const root = document.documentElement;
+    if (same || !document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return go();
+    root.dataset.vt = 'route';
+    document.startViewTransition(go).finished.finally(() => { delete root.dataset.vt; });
   }, []);
 
   return <Ctx.Provider value={{ path, navigate }}>{children}</Ctx.Provider>;

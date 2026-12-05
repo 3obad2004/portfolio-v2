@@ -10,6 +10,14 @@ export function NeuralField() {
     let w = 0, h = 0, raf = 0, visible = true;
     const mouse = { x: -999, y: -999 };
     let nodes = [];
+    // Colors come from CSS variables so the network follows light/dark mode.
+    const readColors = () => {
+      const s = getComputedStyle(document.documentElement);
+      const v = (k) => s.getPropertyValue(k).trim();
+      return { rgb: v('--net-rgb'), node: v('--net-node'), hot: v('--net-hot'), alpha: parseFloat(v('--net-alpha')) || 0.35 };
+    };
+    let col = readColors();
+    const onTheme = () => { col = readColors(); if (reduce) draw(); };
     const resize = () => {
       const r = c.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -40,14 +48,14 @@ export function NeuralField() {
           const a = nodes[i], b = nodes[j];
           const d = Math.hypot(a.x - b.x, a.y - b.y);
           if (d < max) {
-            ctx.strokeStyle = `rgba(34,211,238,${(1 - d / max) * 0.35})`;
+            ctx.strokeStyle = `rgba(${col.rgb},${(1 - d / max) * col.alpha})`;
             ctx.lineWidth = 1;
             ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
           }
         }
       }
       for (const n of nodes) {
-        ctx.fillStyle = n.hot ? '#fbbf24' : '#67e8f9';
+        ctx.fillStyle = n.hot ? col.hot : col.node;
         ctx.beginPath(); ctx.arc(n.x, n.y, n.hot ? n.r + 1 : n.r, 0, Math.PI * 2); ctx.fill();
       }
     };
@@ -59,7 +67,11 @@ export function NeuralField() {
     if (!reduce) raf = requestAnimationFrame(loop);
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onMove);
-    return () => { cancelAnimationFrame(raf); io.disconnect(); window.removeEventListener('resize', resize); window.removeEventListener('pointermove', onMove); };
+    window.addEventListener('themechange', onTheme);
+    return () => {
+      cancelAnimationFrame(raf); io.disconnect();
+      window.removeEventListener('resize', resize); window.removeEventListener('pointermove', onMove); window.removeEventListener('themechange', onTheme);
+    };
   }, []);
   return <canvas ref={ref} className="neural" aria-hidden="true" />;
 }
