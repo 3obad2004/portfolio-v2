@@ -8,6 +8,8 @@ Requires Node.js 18 or newer.
     npm install
     npm run dev        # opens http://localhost:5173
     npm run build      # production build into dist/
+    npm test           # unit tests (password, tokens, saving, conflicts, helpers)
+    npm run lint       # ESLint
 
 ## Put it on GitHub
 1. On github.com click New repository, name it `portfolio-v2`, leave it empty, create it.
@@ -55,6 +57,12 @@ too, and saves edits to `content.local.json` (also not committed).
    connect it to the project. That adds the `KV_REST_API_URL` and
    `KV_REST_API_TOKEN` variables the API needs.
 3. Redeploy.
+
+### Editing from two places
+Every save carries the revision it started from. If the content was saved in
+another tab or device in the meantime, the save is refused instead of
+overwriting it, and the page reloads the latest version so you can redo the
+change.
 
 ### SEO
 The share image is `public/og.png`. On Vercel the site URL for share previews

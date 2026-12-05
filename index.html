@@ -4,8 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Abdelhamied Mohamed: robotics, automation and AI engineer. Projects in generative AI, computer vision and embedded systems." />
-    <meta name="theme-color" content="#070b14" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#070b14" />
     <link rel="canonical" href="__SITE_URL__/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="__SITE_URL__/" />
@@ -27,6 +26,7 @@
           var t = localStorage.getItem('theme');
           if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
           document.documentElement.dataset.theme = t;
+          document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#f4f7fb' : '#070b14';
         } catch (e) {}
       })();
     </script>

@@ -35,10 +35,28 @@ function seo(env) {
 // Local stand-in for the Vercel API: same logic, but content is kept in
 // content.local.json instead of Redis. ADMIN_PASSWORD_HASH comes from .env.local.
 function localApi(passwordHash) {
+  // File format: { rev, content }. The in-memory `cache` is the source of truth;
+  // compareAndSet checks and updates it with no await in between, so it's atomic.
   const file = new URL('./content.local.json', import.meta.url);
+  let cache = null;
+  const load = async () => {
+    if (cache) return cache;
+    let c;
+    try { c = JSON.parse(await fs.readFile(file, 'utf8')); } catch { c = { rev: 0, content: null }; }
+    if (!c || !('rev' in c)) c = { rev: 0, content: c }; // older format
+    if (!cache) cache = c; // another request may have loaded (and saved) meanwhile
+    return cache;
+  };
   const store = {
-    get: async () => { try { return JSON.parse(await fs.readFile(file, 'utf8')); } catch { return null; } },
-    set: (value) => fs.writeFile(file, JSON.stringify(value, null, 2)),
+    get: async () => { const c = await load(); return { content: c.content, rev: c.rev }; },
+    compareAndSet: async (baseRev, content) => {
+      await load();
+      // Check and update `cache` with no await in between.
+      if (cache.rev !== baseRev) return { ok: false, rev: cache.rev };
+      cache = { rev: cache.rev + 1, content };
+      await fs.writeFile(file, JSON.stringify(cache, null, 2));
+      return { ok: true, rev: cache.rev };
+    },
   };
   return {
     name: 'local-api',
@@ -50,10 +68,15 @@ function localApi(passwordHash) {
         for await (const chunk of req) raw += chunk;
         let body = null;
         try { body = raw ? JSON.parse(raw) : null; } catch { /* leave null */ }
-        const r = path === '/api/login'
-          ? await handleLogin({ method: req.method, body }, passwordHash)
-          : await handleContent({ method: req.method, body, authorization: req.headers.authorization }, store, passwordHash);
-        send(res, r);
+        try {
+          const r = path === '/api/login'
+            ? await handleLogin({ method: req.method, body }, passwordHash)
+            : await handleContent({ method: req.method, body, authorization: req.headers.authorization }, store, passwordHash);
+          send(res, r);
+        } catch (e) {
+          // Never let an API error take down the dev server.
+          send(res, { status: 500, json: { error: e.message } });
+        }
       });
     },
   };

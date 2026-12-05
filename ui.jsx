@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { motion, AnimatePresence } from 'motion/react';
+import { m, AnimatePresence } from 'motion/react';
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -13,6 +13,8 @@ export function toggleTheme(e) {
   const root = document.documentElement;
   const apply = () => {
     root.dataset.theme = next;
+    // Browser UI color on mobile (address bar) follows the chosen theme.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'light' ? '#f4f7fb' : '#070b14');
     localStorage.setItem('theme', next);
     window.dispatchEvent(new Event('themechange'));
   };
@@ -100,8 +102,8 @@ export function useFocusTrap(ref, active = true) {
   useEffect(() => {
     if (!active) return undefined;
     const prev = document.activeElement;
+    const el = ref.current; // the dialog node; it stays mounted until after cleanup
     const onKey = (e) => {
-      const el = ref.current;
       if (e.key !== 'Tab' || !el) return;
       const items = [...el.querySelectorAll(FOCUSABLE)].filter((x) => x.offsetParent !== null);
       if (!items.length) { e.preventDefault(); return; }
@@ -115,7 +117,6 @@ export function useFocusTrap(ref, active = true) {
       document.removeEventListener('keydown', onKey);
       // Only restore if focus is still in this dialog (or lost), so we don't
       // steal it from something that opened next (e.g. palette -> edit form).
-      const el = ref.current;
       const here = document.activeElement;
       if ((here === document.body || here === null || (el && el.contains(here))) && prev?.isConnected) {
         prev.focus({ preventScroll: true });
@@ -286,12 +287,12 @@ export function CommandPalette({ commands }) {
   return (
     <AnimatePresence>
       {open && (
-    <motion.div
+    <m.div
       key="pal" className="pal-bg"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
     >
-      <motion.div
+      <m.div
         ref={boxRef}
         className="pal" role="dialog" aria-modal="true" aria-label="Command palette"
         initial={{ opacity: 0, y: -14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.98 }}
@@ -312,7 +313,7 @@ export function CommandPalette({ commands }) {
               <React.Fragment key={c.label}>
                 {head && <li className="group" role="presentation">{head}</li>}
                 <li id={`pal-opt-${i}`} role="option" aria-selected={i === sel} className={i === sel ? 'on' : ''} onMouseEnter={() => setSel(i)} onClick={(e) => run(c, e)}>
-                  {i === sel && <motion.span layoutId="pal-sel" className="pal-sel" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+                  {i === sel && <m.span layoutId="pal-sel" className="pal-sel" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                   <Ic />{c.label}{c.hint && <kbd>{c.hint}</kbd>}
                 </li>
               </React.Fragment>
@@ -320,8 +321,8 @@ export function CommandPalette({ commands }) {
           })}
         </ul>
         <div className="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> run</span><span><kbd>Esc</kbd> close</span></div>
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
       )}
     </AnimatePresence>
   );

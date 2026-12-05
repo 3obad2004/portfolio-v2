@@ -1,4 +1,3 @@
-import React from 'react';
 
 // Three-joint robot arm. Each joint is a nested group rotating around its own pivot (CSS keyframes).
 export function RobotArm() {

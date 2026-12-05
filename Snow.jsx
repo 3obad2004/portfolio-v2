@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 // Falling snow over the whole page. Three depth layers (small/slow/faint far
 // away, big/fast/bright up close), gentle wind sway, and the pointer pushes

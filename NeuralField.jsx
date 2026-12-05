@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 // Drifting nodes joined by lines; the pointer pulls nearby nodes. Pauses when off-screen or reduced motion.
 export function NeuralField() {

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { m } from 'motion/react';
 import { Link, useRouter } from './router.jsx';
 import { useAdmin } from './Admin.jsx';
 import { Icons, ThemeToggle, SnowToggle, openPalette } from './ui.jsx';
@@ -88,7 +88,7 @@ export function Dock() {
               onMouseEnter={() => setHover(l.id)} onFocus={() => setHover(l.id)} onBlur={() => setHover(null)} aria-label={l.label}>
               {/* Motion: one shared highlight that springs from link to link */}
               {current === l.id && (
-                <motion.span layoutId="dock-ind" className="dock-ind" transition={{ type: 'spring', stiffness: 420, damping: 32 }} />
+                <m.span layoutId="dock-ind" className="dock-ind" transition={{ type: 'spring', stiffness: 420, damping: 32 }} />
               )}
               <Ic /><span>{l.label}</span>
             </Link>

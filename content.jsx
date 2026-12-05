@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import * as defaults from './data.js';
 
 const KINDS = ['projects', 'experience', 'skills', 'education']; // lists of items
@@ -27,17 +27,20 @@ function normalize(d = {}) {
 
 const DEFAULT_CONTENT = normalize(defaults);
 
+// Cache holds the content plus its server revision (_rev).
 function readCache() {
-  try { const c = JSON.parse(localStorage.getItem(CACHE_KEY)); return c ? normalize(c) : null; } catch { return null; }
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY));
+    return c ? { content: normalize(c), rev: Number(c._rev) || 0 } : null;
+  } catch { return null; }
 }
-function writeCache(c) {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch { /* storage full or blocked */ }
+function writeCache(content, rev) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ...content, _rev: rev })); } catch { /* storage full or blocked */ }
 }
 
-// Only allow safe link schemes in hrefs.
-export function safeUrl(u) {
-  return /^(https?:|mailto:)/i.test(u || '') ? u : undefined;
-}
+export const CONFLICT_MSG = 'This was changed in another tab or device. The page now shows the latest version, so please make your change again.';
+
+export { safeUrl } from './utils.js';
 
 const Ctx = createContext(null);
 
@@ -46,24 +49,34 @@ export function ContentProvider({ children }) {
   // render from cache right away if we have one, otherwise wait for the API
   // (with a timeout, falling back to data.js if the API is slow or down).
   const [cached] = useState(readCache);
-  const [content, setContent] = useState(cached || DEFAULT_CONTENT);
+  const [content, setContent] = useState(cached?.content || DEFAULT_CONTENT);
   const [ready, setReady] = useState(!!cached);
   const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY));
+  // Server revision the current content is based on (for conflict detection).
+  const revRef = useRef(cached?.rev ?? 0);
+
+  // Apply content that came from the server (GET or a 409 "latest").
+  const applyServer = useCallback((d) => {
+    const next = d ? normalize(d) : DEFAULT_CONTENT;
+    const rev = d ? Number(d._rev) || 0 : 0;
+    revRef.current = rev;
+    setContent(next);
+    writeCache(next, rev);
+  }, []);
+
+  const refresh = useCallback(async (signal) => {
+    const r = await fetch('/api/content', { signal, cache: 'no-store' });
+    if (r.ok) applyServer(await r.json());
+  }, [applyServer]);
 
   useEffect(() => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => { ctrl.abort(); setReady(true); }, FETCH_TIMEOUT_MS);
-    fetch('/api/content', { signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        const next = d ? normalize(d) : DEFAULT_CONTENT;
-        setContent(next);
-        writeCache(next);
-      })
+    refresh(ctrl.signal)
       .catch(() => { /* keep cache or defaults */ })
       .finally(() => { clearTimeout(timer); setReady(true); });
     return () => { clearTimeout(timer); ctrl.abort(); };
-  }, []);
+  }, [refresh]);
 
   const logout = useCallback(() => { sessionStorage.removeItem(TOKEN_KEY); setToken(null); }, []);
 
@@ -75,19 +88,23 @@ export function ContentProvider({ children }) {
     if (!r.ok || !data.token) throw new Error(data.error || 'Login failed');
     sessionStorage.setItem(TOKEN_KEY, data.token);
     setToken(data.token);
-  }, []);
+    refresh().catch(() => {}); // start editing from the latest saved version
+  }, [refresh]);
 
   const save = useCallback(async (next) => {
     const r = await fetch('/api/content', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || ''}` },
-      body: JSON.stringify(next),
+      body: JSON.stringify({ ...next, _rev: revRef.current }),
     });
+    const data = await r.json().catch(() => ({}));
     if (r.status === 401) { logout(); throw new Error('Session expired. Log in again.'); }
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Save failed (${r.status})`);
+    if (r.status === 409) { applyServer(data.latest); throw new Error(CONFLICT_MSG); }
+    if (!r.ok) throw new Error(data.error || `Save failed (${r.status})`);
+    revRef.current = data.rev;
     setContent(next);
-    writeCache(next);
-  }, [token, logout]);
+    writeCache(next, data.rev);
+  }, [token, logout, applyServer]);
 
   const saveItem = useCallback((kind, value) => {
     if (SINGLE.includes(kind)) return save({ ...content, [kind]: value });

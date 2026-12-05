@@ -58,15 +58,34 @@ function validContent(c) {
 
 const NOT_SET = { status: 500, json: { error: 'ADMIN_PASSWORD_HASH is not set on the server' } };
 
-// store: { get(): Promise<object|null>, set(value): Promise<void> }
+// Optimistic locking: every save bumps a revision number. A save must say
+// which revision it was based on (body._rev); if someone saved in between
+// (another tab or device), it's rejected with 409 instead of overwriting.
+//
+// store: {
+//   get(): Promise<{ content: object|null, rev: number }>,
+//   compareAndSet(baseRev, content): Promise<{ ok: boolean, rev: number }>  // atomic
+// }
 export async function handleContent({ method, authorization, body }, store, storedHash) {
-  if (method === 'GET') return { status: 200, json: (await store.get()) ?? null };
+  if (method === 'GET') {
+    const { content, rev } = await store.get();
+    return { status: 200, json: content ? { ...content, _rev: rev } : null };
+  }
   if (method === 'PUT') {
     if (!storedHash) return NOT_SET;
     if (!tokenOk(bearer(authorization), storedHash)) return { status: 401, json: { error: 'Not logged in' } };
-    if (!validContent(body)) return { status: 400, json: { error: 'Invalid content' } };
-    await store.set(body);
-    return { status: 200, json: { ok: true } };
+    const { _rev: baseRev, ...content } = body || {};
+    if (!Number.isInteger(baseRev) || baseRev < 0) return { status: 400, json: { error: 'Missing revision' } };
+    if (!validContent(content)) return { status: 400, json: { error: 'Invalid content' } };
+    const r = await store.compareAndSet(baseRev, content);
+    if (!r.ok) {
+      const latest = await store.get();
+      return {
+        status: 409,
+        json: { error: 'Changed elsewhere', latest: latest.content ? { ...latest.content, _rev: latest.rev } : null },
+      };
+    }
+    return { status: 200, json: { ok: true, rev: r.rev } };
   }
   return { status: 405, json: { error: 'Method not allowed' } };
 }

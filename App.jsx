@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { m, AnimatePresence } from 'motion/react';
 import { NeuralField } from './NeuralField.jsx';
 import { RobotArm } from './RobotArm.jsx';
 import { Pipeline } from './Pipeline.jsx';
@@ -24,7 +24,7 @@ function useReveal(deps) {
     }, { threshold: 0.12 });
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, deps);
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps -- caller passes the deps
 }
 
 // Types each role, pauses, deletes, moves to the next. One timer at a time,
@@ -49,7 +49,7 @@ function Typed({ roles }) {
       else { setDel(false); setI((n) => (n + 1) % list.length); }
     }, done ? 1100 : del ? 35 : 75);
     return () => clearTimeout(t);
-  }, [txt, del, i, key]);
+  }, [txt, del, i, key]); // eslint-disable-line react-hooks/exhaustive-deps -- `key` stands for `list`
 
   return <span className="typed" aria-label={list.join(', ')}><span aria-hidden="true">{txt}</span><i className="caret" /></span>;
 }
@@ -109,10 +109,10 @@ function ProjectsSection({ full }) {
       )}
       {full ? (
         // Motion: cards glide to their new spots when filtering, and fade/scale in and out.
-        <motion.div className="grid" layout>
+        <m.div className="grid" layout>
           <AnimatePresence mode="popLayout">
             {list.map((p, i) => (
-              <motion.div
+              <m.div
                 key={p.id}
                 className="card-wrap"
                 layout
@@ -122,10 +122,10 @@ function ProjectsSection({ full }) {
                 transition={{ type: 'spring', stiffness: 260, damping: 28 }}
               >
                 <ProjectCard p={p} className="in" />
-              </motion.div>
+              </m.div>
             ))}
           </AnimatePresence>
-        </motion.div>
+        </m.div>
       ) : (
         <div className="grid">
           {list.map((p, i) => <ProjectCard key={p.id} p={p} className="reveal" style={{ '--d': `${i * 70}ms` }} />)}
@@ -133,9 +133,9 @@ function ProjectsSection({ full }) {
       )}
       <AnimatePresence>
         {full && list.length === 0 && (
-          <motion.p className="empty" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+          <m.p className="empty" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             No projects match that filter.
-          </motion.p>
+          </m.p>
         )}
       </AnimatePresence>
     </section>
@@ -361,7 +361,10 @@ export function App() {
   const snow = useSnowEnabled();
 
   const clean = path.replace(/\/+$/, '') || '/';
-  const page = clean === '/' ? null : PAGES[clean] || { Section: NotFound, title: 'Page not found' };
+  const page = useMemo(
+    () => (clean === '/' ? null : PAGES[clean] || { Section: NotFound, title: 'Page not found' }),
+    [clean],
+  );
   useEffect(() => { document.title = page ? `${page.title} | Abdelhamied Mohamed` : BASE_TITLE; }, [page]);
 
   // Brief loader on a first visit while the saved content loads (see content.jsx).

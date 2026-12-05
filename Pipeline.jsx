@@ -1,4 +1,3 @@
-import React from 'react';
 
 // Automation flow: packets travel along a line through the stages.
 export function Pipeline({ steps }) {

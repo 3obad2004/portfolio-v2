@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { useFocusTrap } from './ui.jsx';
-import { motion, AnimatePresence } from 'motion/react';
+import { uniqueList } from './utils.js';
+import { m, AnimatePresence } from 'motion/react';
 import { useContent, SINGLE } from './content.jsx';
 
 // What each editable thing looks like in the edit form.
@@ -69,18 +70,6 @@ const SCHEMAS = {
   },
 };
 
-// "React, react , Flask," -> ["React", "Flask"]: trims, drops empties and
-// case-insensitive duplicates (first spelling wins).
-function uniqueList(text) {
-  const seen = new Set();
-  return text.split(',').map((x) => x.trim()).filter((x) => {
-    const k = x.toLowerCase();
-    if (!x || seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
-}
-
 const Ctx = createContext(null);
 
 export function AdminProvider({ children }) {
@@ -123,12 +112,12 @@ function Modal({ title, onClose, children }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <motion.div
+    <m.div
       className="modal-bg"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <motion.div
+      <m.div
         ref={boxRef}
         className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId}
         initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.97 }}
@@ -136,8 +125,8 @@ function Modal({ title, onClose, children }) {
       >
         <h3 id={titleId}>{title}</h3>
         {children}
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }
 
