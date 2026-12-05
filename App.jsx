@@ -13,7 +13,6 @@ import {
   useSpotlight, toggleTheme, copyText, toggleSnow, useSnowEnabled,
 } from './ui.jsx';
 
-const roles = ['Robotics Engineer', 'Automation Builder', 'AI Developer', 'Computer Vision'];
 const HOME_PROJECTS = 3; // home shows a preview, the Projects page shows all
 
 // Re-runs when the page or content changes so newly added items also animate in.
@@ -28,20 +27,31 @@ function useReveal(deps) {
   }, deps);
 }
 
-function Typed() {
+// Types each role, pauses, deletes, moves to the next. One timer at a time,
+// always cleaned up; restarts when the roles are edited.
+function Typed({ roles }) {
+  const list = roles.length ? roles : [''];
+  const key = list.join('|');
   const [i, setI] = useState(0);
   const [txt, setTxt] = useState('');
   const [del, setDel] = useState(false);
+
+  useEffect(() => { setI(0); setTxt(''); setDel(false); }, [key]);
+
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setTxt(roles[0]); return; }
-    const word = roles[i];
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setTxt(list[0]); return undefined; }
+    const word = list[i % list.length];
+    const done = !del && txt === word;
     const t = setTimeout(() => {
-      if (!del) { setTxt(word.slice(0, txt.length + 1)); if (txt.length + 1 === word.length) setTimeout(() => setDel(true), 1100); }
-      else { setTxt(word.slice(0, txt.length - 1)); if (txt.length - 1 === 0) { setDel(false); setI((i + 1) % roles.length); } }
-    }, del ? 35 : 75);
+      if (done) setDel(true);
+      else if (!del) setTxt(word.slice(0, txt.length + 1));
+      else if (txt) setTxt(txt.slice(0, -1));
+      else { setDel(false); setI((n) => (n + 1) % list.length); }
+    }, done ? 1100 : del ? 35 : 75);
     return () => clearTimeout(t);
-  }, [txt, del, i]);
-  return <span className="typed">{txt}<i className="caret" /></span>;
+  }, [txt, del, i, key]);
+
+  return <span className="typed" aria-label={list.join(', ')}><span aria-hidden="true">{txt}</span><i className="caret" /></span>;
 }
 
 function SectionHead({ label, title, kind, addLabel, more }) {
@@ -190,7 +200,12 @@ function EducationSection() {
             <ItemTools kind="education" item={e} />
           </div>
         ))}
-        <div className="spot reveal"><h3>Languages</h3><p>Arabic (native), English (fluent).</p></div>
+        {content.profile.languages && (
+          <div className="spot reveal">
+            <h3>Languages</h3><p>{content.profile.languages}</p>
+            <ItemTools kind="profile" item={content.profile} noDelete />
+          </div>
+        )}
       </div>
     </section>
   );
@@ -227,6 +242,9 @@ function useOffscreenClass(ref) {
 
 function Home() {
   const { content } = useContent();
+  const { profile, pipeline } = content;
+  const [first, ...restWords] = (profile.name || '').trim().split(/\s+/);
+  const rest = restWords.join(' ');
   const heroRef = useRef(null);
   useOffscreenClass(heroRef);
   return (
@@ -238,10 +256,10 @@ function Home() {
         <NeuralField />
         <div className="hero-inner">
           <div className="hero-copy">
-            <p className="eyebrow"><span className="pulse" /> System online · Open to opportunities</p>
-            <h1>Abdelhamied<br />Mohamed</h1>
-            <p className="role">&gt; <Typed /></p>
-            <p className="lede">Final-year Computer Science student at Helwan National University, majoring in Robotics and AI. I build AI systems, embedded robotics and full-stack software, from LLM chatbots and vision pipelines to control loops.</p>
+            {profile.status && <p className="eyebrow"><span className="pulse" /> {profile.status}</p>}
+            <h1>{first}{rest && <><br />{rest}</>}</h1>
+            <p className="role">&gt; <Typed roles={profile.roles || []} /></p>
+            {profile.bio && <p className="lede">{profile.bio}</p>}
             <div className="cta">
               <Link className="btn primary" to="/projects">See my work <span aria-hidden="true">→</span></Link>
               <a className="btn" href={`mailto:${content.links.email}`}>Get in touch</a>
@@ -249,19 +267,27 @@ function Home() {
             <ul className="stats">
               <li><CountUp value={content.projects.length} /><span>key projects</span></li>
               <li><CountUp value={content.experience.length} /><span>industry roles</span></li>
-              <li><CountUp value={2027} from={2020} /><span>B.Sc. expected</span></li>
+              {profile.gradYear && (
+                <li>
+                  {/^\d{4}$/.test(profile.gradYear) ? <CountUp value={Number(profile.gradYear)} from={Number(profile.gradYear) - 7} /> : <b>{profile.gradYear}</b>}
+                  <span>B.Sc. expected</span>
+                </li>
+              )}
             </ul>
+            <ItemTools kind="profile" item={profile} noDelete />
           </div>
           <div className="hero-art"><RobotArm /></div>
         </div>
         <a href="#pipeline" className="scroll" aria-label="Scroll down"><span /></a>
       </header>
 
+      <main id="main" tabIndex={-1}>
       <section id="pipeline" className="section reveal">
         <p className="label">Automation loop</p>
-        <h2><SplitText text="From signal to action" /></h2>
-        <p className="sub">The pattern behind most of my work: sense the world, run it through a model, then act on the result.</p>
-        <Pipeline />
+        <h2><SplitText text={pipeline.title} /></h2>
+        {pipeline.subtitle && <p className="sub">{pipeline.subtitle}</p>}
+        {pipeline.steps?.length > 0 && <Pipeline steps={pipeline.steps} />}
+        <ItemTools kind="pipeline" item={pipeline} noDelete />
       </section>
 
       <ProjectsSection />
@@ -269,6 +295,7 @@ function Home() {
       <SkillsSection />
       <EducationSection />
       <ContactSection />
+      </main>
     </>
   );
 }
@@ -281,6 +308,25 @@ const PAGES = {
   '/contact': { Section: ContactSection, title: 'Contact' },
 };
 const BASE_TITLE = 'Abdelhamied Mohamed | Robotics, Automation & AI';
+
+// Unknown URLs: a real "not found" page instead of silently showing home,
+// marked noindex so search engines don't list it.
+function NotFound() {
+  useEffect(() => {
+    const m = document.createElement('meta');
+    m.name = 'robots'; m.content = 'noindex';
+    document.head.appendChild(m);
+    return () => m.remove();
+  }, []);
+  return (
+    <section className="section notfound">
+      <p className="label">Error 404</p>
+      <h2><SplitText text="Signal lost" now /></h2>
+      <p className="sub">This page doesn't exist. It may have moved, or the link has a typo.</p>
+      <div className="cta"><Link to="/" className="btn primary">Back to home <span aria-hidden="true">→</span></Link></div>
+    </section>
+  );
+}
 
 function useCommands() {
   const { navigate } = useRouter();
@@ -314,7 +360,8 @@ export function App() {
   useSpotlight();
   const snow = useSnowEnabled();
 
-  const page = PAGES[path.replace(/\/+$/, '') || '/'];
+  const clean = path.replace(/\/+$/, '') || '/';
+  const page = clean === '/' ? null : PAGES[clean] || { Section: NotFound, title: 'Page not found' };
   useEffect(() => { document.title = page ? `${page.title} | Abdelhamied Mohamed` : BASE_TITLE; }, [page]);
 
   // Brief loader on a first visit while the saved content loads (see content.jsx).
@@ -322,12 +369,13 @@ export function App() {
 
   return (
     <>
+      <a className="skip" href="#main">Skip to content</a>
       <ScrollProgress />
       {snow && <Snow />}
       {page ? (
         <div className="page">
           <PageBar />
-          <page.Section full />
+          <main id="main" tabIndex={-1}><page.Section full /></main>
         </div>
       ) : <Home />}
       <CommandPalette commands={commands} />

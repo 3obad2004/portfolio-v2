@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import { useFocusTrap } from './ui.jsx';
 import { motion, AnimatePresence } from 'motion/react';
-import { useContent } from './content.jsx';
+import { useContent, SINGLE } from './content.jsx';
 
 // What each editable thing looks like in the edit form.
 // list: true means "comma separated" text that is stored as an array.
@@ -45,6 +46,25 @@ const SCHEMAS = {
       { key: 'github', label: 'GitHub URL' },
       { key: 'linkedin', label: 'LinkedIn URL' },
       { key: 'location', label: 'Location' },
+    ],
+  },
+  profile: {
+    title: 'intro',
+    fields: [
+      { key: 'name', label: 'Name (first word on line 1, the rest on line 2)', required: true },
+      { key: 'status', label: 'Status badge', placeholder: 'e.g. Open to opportunities' },
+      { key: 'roles', label: 'Typing roles', list: true, placeholder: 'Robotics Engineer, AI Developer' },
+      { key: 'bio', label: 'About you', textarea: true },
+      { key: 'gradYear', label: 'Graduation year (stat)', placeholder: '2027' },
+      { key: 'languages', label: 'Languages', placeholder: 'Arabic (native), English (fluent).' },
+    ],
+  },
+  pipeline: {
+    title: 'automation loop',
+    fields: [
+      { key: 'title', label: 'Title', required: true },
+      { key: 'subtitle', label: 'Subtitle', textarea: true },
+      { key: 'steps', label: 'Steps (3 to 7 work best)', list: true, placeholder: 'Sense, Detect, Reason, Decide, Act' },
     ],
   },
 };
@@ -94,6 +114,9 @@ export function AdminProvider({ children }) {
 export const useAdmin = () => useContext(Ctx);
 
 function Modal({ title, onClose, children }) {
+  const boxRef = useRef(null);
+  const titleId = useId();
+  useFocusTrap(boxRef);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -106,11 +129,12 @@ function Modal({ title, onClose, children }) {
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
-        className="modal" role="dialog" aria-modal="true" aria-label={title}
+        ref={boxRef}
+        className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId}
         initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.97 }}
         transition={{ type: 'spring', stiffness: 340, damping: 28 }}
       >
-        <h3>{title}</h3>
+        <h3 id={titleId}>{title}</h3>
         {children}
       </motion.div>
     </motion.div>
@@ -163,7 +187,7 @@ function Editor({ kind, item, onClose }) {
     try { await saveItem(kind, value); onClose(); } catch (e2) { setErr(e2.message); } finally { setBusy(false); }
   }
 
-  const isNew = kind !== 'links' && !item?.id;
+  const isNew = !SINGLE.includes(kind) && !item?.id;
   return (
     <Modal title={`${isNew ? 'Add' : 'Edit'} ${schema.title}`} onClose={onClose}>
       <form onSubmit={submit} className="form">

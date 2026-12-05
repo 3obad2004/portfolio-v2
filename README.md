@@ -28,8 +28,9 @@ Requires Node.js 18 or newer.
 
 ## Admin mode
 Double-click the **AM** logo (top left, on any page) and enter the admin password.
-In admin mode every section gets **+ Add** and **Edit / Delete** buttons, and the
-contact section gets **Edit**. Changes are saved on the server, so every visitor
+In admin mode every section gets **+ Add** and **Edit / Delete** buttons. The
+intro (name, status, typing roles, bio, graduation year, languages), the
+automation loop and the contact info each get an **Edit** button. Changes are saved on the server, so every visitor
 sees them right away. Click **Exit** in the bar at the bottom to leave.
 
 The password itself is never stored, not in the repo and not on the server.
@@ -54,6 +55,11 @@ too, and saves edits to `content.local.json` (also not committed).
    connect it to the project. That adds the `KV_REST_API_URL` and
    `KV_REST_API_TOKEN` variables the API needs.
 3. Redeploy.
+
+### SEO
+The share image is `public/og.png`. On Vercel the site URL for share previews
+and structured data is filled in automatically from the production domain; set
+a `SITE_URL` environment variable to use a custom domain instead.
 
 `data.js` holds the starting content. After the first save in admin mode the
 site uses the saved content, so later edits to `data.js` won't show; use admin

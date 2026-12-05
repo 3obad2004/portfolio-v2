@@ -45,7 +45,7 @@ export function Logo() {
 
 function PaletteButton() {
   return (
-    <button className="kbd-btn" onClick={openPalette} aria-label="Open command palette" title="Quick actions">
+    <button className="kbd-btn" onClick={openPalette} aria-label="Open command palette" aria-haspopup="dialog" title="Quick actions">
       <Icons.search /><span>{isMac ? '⌘K' : 'Ctrl K'}</span>
     </button>
   );

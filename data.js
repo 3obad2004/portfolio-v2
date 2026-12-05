@@ -31,3 +31,18 @@ export const education = [
   { name: 'Helwan National University', detail: 'B.Sc. Computer Science and IT, major Robotics and AI. 2023 to 2027 (expected).' },
   { name: 'Omar Ibn Abdulaziz Experimental Language School', detail: 'Graduated 2023.' },
 ];
+
+export const profile = {
+  name: 'Abdelhamied Mohamed',
+  status: 'System online · Open to opportunities',
+  roles: ['Robotics Engineer', 'Automation Builder', 'AI Developer', 'Computer Vision'],
+  bio: 'Final-year Computer Science student at Helwan National University, majoring in Robotics and AI. I build AI systems, embedded robotics and full-stack software, from LLM chatbots and vision pipelines to control loops.',
+  gradYear: '2027',
+  languages: 'Arabic (native), English (fluent).',
+};
+
+export const pipeline = {
+  title: 'From signal to action',
+  subtitle: 'The pattern behind most of my work: sense the world, run it through a model, then act on the result.',
+  steps: ['Sense', 'Detect', 'Reason', 'Decide', 'Act'],
+};

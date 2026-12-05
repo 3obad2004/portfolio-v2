@@ -33,6 +33,9 @@ h1,h2,h3,h4,p { margin:0; }
 button { font-family:inherit; }
 ::selection { background:rgb(var(--cy-rgb) / .3); }
 :focus-visible { outline:2px solid var(--cy); outline-offset:3px; border-radius:6px; }
+main:focus { outline:none; }
+.skip { position:fixed; top:10px; left:10px; z-index:90; padding:10px 16px; border-radius:10px; background:var(--cy); color:var(--ink); font-weight:700; transform:translateY(-160%); transition:transform .2s; }
+.skip:focus { transform:none; }
 
 /* ---------- View transitions (theme circle reveal + page change) ---------- */
 html[data-vt="theme"]::view-transition-old(root),
@@ -166,13 +169,13 @@ h2 { font-size:clamp(28px,4vw,44px); letter-spacing:-.02em; margin-bottom:14px; 
 .more:hover { gap:10px; border-color:var(--cy); }
 
 .pipe { position:relative; margin-top:44px; padding:34px 10px 6px; }
-.pipe ol { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(5,1fr); position:relative; }
+.pipe ol { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(var(--n,5),1fr); position:relative; }
 .pipe li { text-align:center; display:flex; flex-direction:column; align-items:center; gap:12px; }
-.pipe .node { width:18px; height:18px; border-radius:50%; background:var(--bg); border:2px solid var(--cy); animation: node 5s ease-in-out infinite; animation-delay: calc(var(--i) * 1s); }
+.pipe .node { width:18px; height:18px; border-radius:50%; background:var(--bg); border:2px solid var(--cy); animation: node calc(var(--n,5) * 1s) ease-in-out infinite; animation-delay: calc(var(--i) * 1s); }
 @keyframes node { 0%,12%,100% { background:var(--bg); box-shadow:none; } 6% { background:var(--am); border-color:var(--am); box-shadow:0 0 22px var(--am); } }
 .pipe b { font:600 14px ui-monospace, Menlo, monospace; letter-spacing:.1em; text-transform:uppercase; color:var(--cy2); }
-.pipe-line { position:absolute; left:10%; right:10%; top:43px; height:2px; background:linear-gradient(90deg,transparent,var(--cy),transparent); opacity:.5; }
-.packet { position:absolute; top:-3px; width:8px; height:8px; border-radius:50%; background:var(--am); box-shadow:0 0 14px var(--am); animation: travel 5s linear infinite; }
+.pipe-line { position:absolute; left:calc(50% / var(--n,5)); right:calc(50% / var(--n,5)); top:43px; height:2px; background:linear-gradient(90deg,transparent,var(--cy),transparent); opacity:.5; }
+.packet { position:absolute; top:-3px; width:8px; height:8px; border-radius:50%; background:var(--am); box-shadow:0 0 14px var(--am); animation: travel calc(var(--n,5) * 1s) linear infinite; }
 .packet.p2 { animation-delay:-1.6s; } .packet.p3 { animation-delay:-3.3s; }
 @keyframes travel { from { left:0; } to { left:100%; } }
 
@@ -247,6 +250,8 @@ h2 { font-size:clamp(28px,4vw,44px); letter-spacing:-.02em; margin-bottom:14px; 
 .page-bar .right { display:flex; align-items:center; gap:8px; }
 .page .section { padding-top:56px; }
 
+.notfound { min-height:70vh; display:flex; flex-direction:column; justify-content:center; }
+
 /* ---------- Command palette ---------- */
 .pal-bg { position:fixed; inset:0; z-index:70; display:flex; justify-content:center; align-items:flex-start; padding:12vh 16px 16px; background:rgba(3,6,12,.55); backdrop-filter:blur(6px); }
 .pal { width:100%; max-width:560px; overflow:hidden; border:1px solid var(--line-strong); border-radius:16px; background:var(--panel); box-shadow:0 30px 80px rgba(0,0,0,.45); }
@@ -276,6 +281,7 @@ kbd { font:600 11px ui-monospace, Menlo, monospace; padding:2px 6px; border-radi
 .tools button.danger { border-color:rgb(var(--danger-rgb) / .45); background:rgb(var(--danger-rgb) / .08); color:var(--danger); }
 .tools button.danger:hover { background:rgb(var(--danger-rgb) / .18); }
 .tools-center .tools { justify-content:center; margin-top:20px; }
+.hero-copy > .tools { margin-top:18px; animation:none; }
 .admin-bar { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:40; display:flex; align-items:center; gap:16px; padding:8px 8px 8px 18px; border:1px solid rgb(var(--am-rgb) / .45); border-radius:999px; background:rgb(var(--surface) / .92); backdrop-filter:blur(10px); box-shadow:var(--shadow); font:600 13px ui-monospace, Menlo, monospace; color:var(--am); }
 .admin-bar > span { display:flex; align-items:center; gap:10px; }
 .admin-bar .btn { padding:7px 14px; font-size:13px; border-radius:999px; }

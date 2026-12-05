@@ -1,7 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import * as defaults from './data.js';
 
-const KINDS = ['projects', 'experience', 'skills', 'education'];
+const KINDS = ['projects', 'experience', 'skills', 'education']; // lists of items
+export const SINGLE = ['links', 'profile', 'pipeline']; // single objects (edit only)
 const TOKEN_KEY = 'adminToken'; // signed session token, never the password
 const CACHE_KEY = 'contentCache'; // last content seen, so repeat visits render instantly
 const FETCH_TIMEOUT_MS = 3000;
@@ -12,7 +13,11 @@ function newId() {
 
 // Fill in anything missing so the UI never breaks on partial data.
 function normalize(d = {}) {
-  const out = { links: { location: 'Elobour, Egypt', ...defaults.links, ...(d.links || {}) } };
+  const out = {
+    links: { location: 'Elobour, Egypt', ...defaults.links, ...(d.links || {}) },
+    profile: { ...defaults.profile, ...(d.profile || {}) },
+    pipeline: { ...defaults.pipeline, ...(d.pipeline || {}) },
+  };
   for (const k of KINDS) {
     const list = Array.isArray(d[k]) ? d[k] : defaults[k];
     out[k] = list.map((x, i) => ({ ...x, id: x.id || `${k}-${i}` }));
@@ -85,7 +90,7 @@ export function ContentProvider({ children }) {
   }, [token, logout]);
 
   const saveItem = useCallback((kind, value) => {
-    if (kind === 'links') return save({ ...content, links: value });
+    if (SINGLE.includes(kind)) return save({ ...content, [kind]: value });
     const list = content[kind];
     const next = value.id ? list.map((x) => (x.id === value.id ? value : x)) : [...list, { ...value, id: newId() }];
     return save({ ...content, [kind]: next });

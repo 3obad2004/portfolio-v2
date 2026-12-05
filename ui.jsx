@@ -91,6 +91,39 @@ export function SnowToggle() {
   );
 }
 
+/* ---------- Focus trap (dialogs) ---------- */
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Keeps Tab / Shift+Tab inside the dialog while it's open, and gives focus
+// back to whatever had it before once the dialog closes.
+export function useFocusTrap(ref, active = true) {
+  useEffect(() => {
+    if (!active) return undefined;
+    const prev = document.activeElement;
+    const onKey = (e) => {
+      const el = ref.current;
+      if (e.key !== 'Tab' || !el) return;
+      const items = [...el.querySelectorAll(FOCUSABLE)].filter((x) => x.offsetParent !== null);
+      if (!items.length) { e.preventDefault(); return; }
+      const first = items[0], last = items[items.length - 1];
+      if (!el.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      // Only restore if focus is still in this dialog (or lost), so we don't
+      // steal it from something that opened next (e.g. palette -> edit form).
+      const el = ref.current;
+      const here = document.activeElement;
+      if ((here === document.body || here === null || (el && el.contains(here))) && prev?.isConnected) {
+        prev.focus({ preventScroll: true });
+      }
+    };
+  }, [active, ref]);
+}
+
 /* ---------- Toast ---------- */
 export const toast = (msg) => window.dispatchEvent(new CustomEvent('toast', { detail: msg }));
 
@@ -221,6 +254,8 @@ export function CommandPalette({ commands }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
+  const boxRef = useRef(null);
+  useFocusTrap(boxRef, open);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -257,20 +292,26 @@ export function CommandPalette({ commands }) {
       onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
     >
       <motion.div
+        ref={boxRef}
         className="pal" role="dialog" aria-modal="true" aria-label="Command palette"
         initial={{ opacity: 0, y: -14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.98 }}
         transition={{ type: 'spring', stiffness: 380, damping: 30 }}
       >
-        <input autoFocus placeholder="Type a command or search..." value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} onKeyDown={onKey} />
-        <ul role="listbox">
-          {list.length === 0 && <li className="group">No results</li>}
+        <input
+          autoFocus placeholder="Type a command or search..." value={q}
+          onChange={(e) => { setQ(e.target.value); setSel(0); }} onKeyDown={onKey}
+          role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list"
+          aria-activedescendant={list[sel] ? `pal-opt-${sel}` : undefined} aria-label="Search commands"
+        />
+        <ul role="listbox" id="pal-list" aria-label="Commands">
+          {list.length === 0 && <li className="group" role="presentation">No results</li>}
           {list.map((c, i) => {
             const head = c.group !== lastGroup ? (lastGroup = c.group) : null;
             const Ic = Icons[c.icon] || Icons.link;
             return (
               <React.Fragment key={c.label}>
-                {head && <li className="group" aria-hidden="true">{head}</li>}
-                <li role="option" aria-selected={i === sel} className={i === sel ? 'on' : ''} onMouseEnter={() => setSel(i)} onClick={(e) => run(c, e)}>
+                {head && <li className="group" role="presentation">{head}</li>}
+                <li id={`pal-opt-${i}`} role="option" aria-selected={i === sel} className={i === sel ? 'on' : ''} onMouseEnter={() => setSel(i)} onClick={(e) => run(c, e)}>
                   {i === sel && <motion.span layoutId="pal-sel" className="pal-sel" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                   <Ic />{c.label}{c.hint && <kbd>{c.hint}</kbd>}
                 </li>
