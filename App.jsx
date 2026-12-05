@@ -8,9 +8,11 @@ import { useRouter, Link } from './router.jsx';
 import { useAdmin, AddButton, ItemTools } from './Admin.jsx';
 import { Dock, PageBar, NAV_LINKS } from './Nav.jsx';
 import { Snow } from './Snow.jsx';
+import { ProjectDetail } from './ProjectDetail.jsx';
+import { withSlugs } from './utils.js';
 import {
-  CommandPalette, Toaster, ScrollProgress, SplitText, CountUp, Icons,
-  useSpotlight, toggleTheme, copyText, toggleSnow, useSnowEnabled,
+  CommandPalette, Toaster, ScrollProgress, SplitText, CountUp, Icons, BackToTop,
+  useSpotlight, toggleTheme, copyText, shareLink, toggleSnow, useSnowEnabled,
 } from './ui.jsx';
 
 const HOME_PROJECTS = 3; // home shows a preview, the Projects page shows all
@@ -76,7 +78,8 @@ function ProjectCard({ p, className, style }) {
         <span className="num">{String(p.num).padStart(2, '0')}</span>
         {p.tag && <span className="tag">{p.tag}</span>}
       </div>
-      <h3>{p.name}</h3>
+      {/* The title link stretches over the whole card: tap anywhere to open the project. */}
+      <h3><Link to={`/projects/${p.slug}`} overlay className="stretch">{p.name}</Link></h3>
       <p>{p.detail}</p>
       {p.stack?.length > 0 && <div className="chips">{p.stack.map((x, i) => <span key={`${i}-${x}`}>{x}</span>)}</div>}
       {safeUrl(p.url) && <a className="card-link" href={safeUrl(p.url)} target="_blank" rel="noreferrer">View project <span aria-hidden="true">↗</span></a>}
@@ -89,7 +92,7 @@ function ProjectsSection({ full }) {
   const { content } = useContent();
   const [tag, setTag] = useState('All');
   const [q, setQ] = useState('');
-  const all = content.projects.map((p, i) => ({ ...p, num: i + 1 }));
+  const all = withSlugs(content.projects).map((p, i) => ({ ...p, num: i + 1 }));
   const tags = ['All', ...new Set(all.map((p) => p.tag).filter(Boolean))];
   const s = q.trim().toLowerCase();
   const list = full
@@ -103,7 +106,9 @@ function ProjectsSection({ full }) {
       <SectionHead label="Projects" title="Key projects" kind="projects" addLabel="Add project" more={more} />
       {full && (
         <div className="filters">
-          {tags.map((t) => <button key={t} className={t === tag ? 'on' : ''} onClick={() => setTag(t)}>{t}</button>)}
+          <div className="filter-tags" role="group" aria-label="Filter by category">
+            {tags.map((t) => <button key={t} className={t === tag ? 'on' : ''} aria-pressed={t === tag} onClick={() => setTag(t)}>{t}</button>)}
+          </div>
           <input type="search" placeholder="Search projects or tech..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search projects" />
         </div>
       )}
@@ -222,11 +227,16 @@ function ContactSection() {
         {links.email && <button className="btn" onClick={() => copyText(links.email, 'Email copied')}><Icons.copy />Copy email</button>}
         {safeUrl(links.github) && <a className="btn" href={safeUrl(links.github)} target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>}
         {safeUrl(links.linkedin) && <a className="btn" href={safeUrl(links.linkedin)} target="_blank" rel="noreferrer">LinkedIn <span aria-hidden="true">↗</span></a>}
+        <button className="btn" onClick={sharePortfolio}><Icons.share />Share portfolio</button>
       </div>
       {links.location && <p className="foot">{links.location}</p>}
       <div className="tools-center"><ItemTools kind="links" item={links} noDelete /></div>
     </section>
   );
+}
+
+function sharePortfolio() {
+  shareLink({ title: 'Abdelhamied Mohamed | Portfolio', text: 'Robotics, automation and AI projects', url: window.location.origin });
 }
 
 // Pause the hero's background animation when it's scrolled out of view.
@@ -338,6 +348,7 @@ function useCommands() {
     ...NAV_LINKS.map((l) => ({ group: 'Go to', label: `${l.label} page`, icon: l.id, run: () => navigate(l.to) })),
     { group: 'Actions', label: 'Toggle light / dark mode', icon: 'theme', run: (e) => toggleTheme(e?.clientX ? e : undefined) },
     { group: 'Actions', label: 'Toggle snow', icon: 'snow', run: toggleSnow },
+    { group: 'Actions', label: 'Share this portfolio', icon: 'share', run: sharePortfolio },
     email && { group: 'Actions', label: 'Copy email address', icon: 'copy', run: () => copyText(email, 'Email copied') },
     email && { group: 'Actions', label: 'Send an email', icon: 'contact', run: () => { window.location.href = `mailto:${email}`; } },
     safeUrl(github) && { group: 'Links', label: 'Open GitHub', icon: 'link', run: () => window.open(github, '_blank', 'noopener') },
@@ -352,20 +363,34 @@ function useCommands() {
   ].filter(Boolean), [navigate, content, isAdmin, logout, edit, email, github, linkedin]);
 }
 
+const DETAIL = /^\/projects\/([^/]+)$/;
+const clean = (p) => p.replace(/\/+$/, '') || '/';
+
 export function App() {
-  const { path } = useRouter();
+  const { path, bg, navigate } = useRouter();
   const { content, ready } = useContent();
   const commands = useCommands();
-  useReveal([path, content, ready]);
-  useSpotlight();
   const snow = useSnowEnabled();
 
-  const clean = path.replace(/\/+$/, '') || '/';
+  // /projects/<slug> opens a project on top of the page it was opened from
+  // (home or Projects); a shared link opens it over the Projects page.
+  const detail = DETAIL.exec(clean(path))?.[1];
+  const base = detail ? (bg && !DETAIL.test(clean(bg)) ? clean(bg) : '/projects') : clean(path);
   const page = useMemo(
-    () => (clean === '/' ? null : PAGES[clean] || { Section: NotFound, title: 'Page not found' }),
-    [clean],
+    () => (base === '/' ? null : PAGES[base] || { Section: NotFound, title: 'Page not found' }),
+    [base],
   );
-  useEffect(() => { document.title = page ? `${page.title} | Abdelhamied Mohamed` : BASE_TITLE; }, [page]);
+  const projects = useMemo(() => withSlugs(content.projects), [content.projects]);
+  useReveal([base, content, ready]);
+  useSpotlight();
+  useEffect(() => { // the open project sets its own title
+    if (!detail) document.title = page ? `${page.title} | Abdelhamied Mohamed` : BASE_TITLE;
+  }, [page, detail]);
+
+  const closeDetail = () => {
+    if (bg) window.history.back(); // back to exactly where the visitor was
+    else navigate('/projects', { replace: true, scroll: false });
+  };
 
   // Brief loader on a first visit while the saved content loads (see content.jsx).
   if (!ready) return <div className="boot" role="status" aria-label="Loading"><span className="logo-dot" /></div>;
@@ -381,6 +406,15 @@ export function App() {
           <main id="main" tabIndex={-1}><page.Section full /></main>
         </div>
       ) : <Home />}
+      <AnimatePresence>
+        {detail && (
+          <ProjectDetail
+            key="detail" projects={projects} slug={decodeURIComponent(detail)} onClose={closeDetail}
+            onGo={(s) => navigate(`/projects/${s}`, { overlay: true, replace: true })}
+          />
+        )}
+      </AnimatePresence>
+      <BackToTop />
       <CommandPalette commands={commands} />
       <Toaster />
     </>

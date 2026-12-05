@@ -2,7 +2,14 @@
 
 **Live site: https://abdelhamied-mohamed.vercel.app**
 
-Robotics, automation and AI portfolio with motion graphics: neural-network canvas, animated robot arm, automation-flow animation, scroll reveals. React + Vite, plain CSS and canvas, no animation library.
+Robotics, automation and AI portfolio with motion graphics: neural-network canvas, animated robot arm, automation-flow animation, scroll reveals. React + Vite, plain CSS and canvas, with Motion for springs and layout animations.
+
+## Features
+- **Project pages with their own link**: tap a project card to open it (`/projects/<name>`). Browse with the arrows, the ← → keys, or by swiping on a phone. Share or copy the link from there.
+- **Made for phones**: the navbar sits at the bottom within thumb reach, project details open as a bottom sheet, category filters scroll sideways, the pipeline turns vertical, and there's a back-to-top button. It also respects notches and home bars (safe areas).
+- **Installable**: "Add to Home Screen" on iPhone or "Install app" on Android/Chrome gives it its own icon and full-screen view.
+- **Share**: "Share portfolio" opens the phone's share sheet (WhatsApp, LinkedIn...) and copies the link on desktop.
+- Light/dark mode, optional snow, a command palette (Ctrl/⌘ K), and admin mode (below).
 
 ## Run locally
 Requires Node.js 18 or newer.

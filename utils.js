@@ -16,3 +16,21 @@ export function uniqueList(text) {
     return true;
   });
 }
+
+// "Computer Vision Pipeline" -> "computer-vision-pipeline" (for shareable URLs).
+export function slugify(text) {
+  return String(text || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\u0600-\u06ff]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+// Gives every project a unique, readable slug; a repeated name gets "-2", "-3"...
+export function withSlugs(list) {
+  const used = new Set();
+  return list.map((p) => {
+    const base = slugify(p.name) || String(p.id);
+    let slug = base;
+    for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
+    used.add(slug);
+    return { ...p, slug };
+  });
+}

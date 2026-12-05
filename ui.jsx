@@ -143,6 +143,39 @@ export async function copyText(text, label = 'Copied') {
   try { await navigator.clipboard.writeText(text); toast(`${label} ✓`); } catch { toast('Copy failed'); }
 }
 
+// Native share sheet on phones (WhatsApp, LinkedIn, ...); copies the link elsewhere.
+export async function shareLink({ title, text, url = window.location.href }) {
+  if (navigator.share) {
+    try { await navigator.share({ title, text, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  copyText(url, 'Link copied');
+}
+
+/* ---------- Back to top ---------- */
+export function BackToTop() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const on = () => setShow(window.scrollY > window.innerHeight * 1.2);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  return (
+    <AnimatePresence>
+      {show && (
+        <m.button
+          className="to-top" aria-label="Back to top" title="Back to top"
+          initial={{ opacity: 0, scale: 0.6, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.6, y: 12 }}
+          whileTap={{ scale: 0.88 }}
+          onClick={() => window.scrollTo({ top: 0, behavior: reducedMotion() ? 'instant' : 'smooth' })}
+        >
+          <Icons.up />
+        </m.button>
+      )}
+    </AnimatePresence>
+  );
+}
+
 /* ---------- Motion helpers ---------- */
 
 // Word-by-word heading reveal (animates when an ancestor gets .in).
@@ -245,6 +278,11 @@ export const Icons = {
   copy: I(<><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></>),
   link: I(<><path d="M7 17 17 7" /><path d="M8 7h9v9" /></>),
   snow: I(<><path d="M12 2v20M4.9 7l14.2 10M4.9 17 19.1 7" /><path d="m9.5 3.5 2.5 2 2.5-2M9.5 20.5l2.5-2 2.5 2M3.6 10.2l3.4.8-1.2 3M20.4 13.8l-3.4-.8 1.2-3M3.6 13.8l3.4-.8-1.2-3M20.4 10.2l-3.4.8 1.2 3" /></>),
+  share: I(<><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></>),
+  up: I(<><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></>),
+  left: I(<path d="m15 18-6-6 6-6" />),
+  right: I(<path d="m9 18 6-6-6-6" />),
+  close: I(<path d="M18 6 6 18M6 6l12 12" />),
   exit: I(<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>),
 };
 

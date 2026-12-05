@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { safeUrl, uniqueList } from './utils.js';
+import { safeUrl, uniqueList, slugify, withSlugs } from './utils.js';
 
 describe('safeUrl', () => {
   it('allows http, https and mailto', () => {
@@ -23,5 +23,17 @@ describe('uniqueList', () => {
   it('handles empty input', () => {
     expect(uniqueList('')).toEqual([]);
     expect(uniqueList(' , ,')).toEqual([]);
+  });
+});
+
+describe('slugs', () => {
+  it('makes readable URL slugs', () => {
+    expect(slugify('Computer Vision Pipeline')).toBe('computer-vision-pipeline');
+    expect(slugify('  C/C++ & Arduino!  ')).toBe('c-c-arduino');
+    expect(slugify('Café')).toBe('cafe');
+  });
+  it('keeps slugs unique and falls back to the id', () => {
+    const out = withSlugs([{ id: 'a', name: 'Bot' }, { id: 'b', name: 'bot' }, { id: 'c', name: '!!' }]);
+    expect(out.map((p) => p.slug)).toEqual(['bot', 'bot-2', 'c']);
   });
 });
