@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { NeuralField } from './NeuralField.jsx';
 import { RobotArm } from './RobotArm.jsx';
 import { Pipeline } from './Pipeline.jsx';
@@ -6,9 +7,10 @@ import { useContent, safeUrl } from './content.jsx';
 import { useRouter, Link } from './router.jsx';
 import { useAdmin, AddButton, ItemTools } from './Admin.jsx';
 import { Dock, PageBar, NAV_LINKS } from './Nav.jsx';
+import { Snow } from './Snow.jsx';
 import {
   CommandPalette, Toaster, ScrollProgress, SplitText, CountUp, Icons,
-  useSpotlight, toggleTheme, copyText,
+  useSpotlight, toggleTheme, copyText, toggleSnow, useSnowEnabled,
 } from './ui.jsx';
 
 const roles = ['Robotics Engineer', 'Automation Builder', 'AI Developer', 'Computer Vision'];
@@ -57,6 +59,22 @@ function SectionHead({ label, title, kind, addLabel, more }) {
   );
 }
 
+function ProjectCard({ p, className, style }) {
+  return (
+    <article className={`card spot tilt ${className}`} style={style}>
+      <div className="card-top">
+        <span className="num">{String(p.num).padStart(2, '0')}</span>
+        {p.tag && <span className="tag">{p.tag}</span>}
+      </div>
+      <h3>{p.name}</h3>
+      <p>{p.detail}</p>
+      {p.stack?.length > 0 && <div className="chips">{p.stack.map((x) => <span key={x}>{x}</span>)}</div>}
+      {safeUrl(p.url) && <a className="card-link" href={safeUrl(p.url)} target="_blank" rel="noreferrer">View project <span aria-hidden="true">↗</span></a>}
+      <ItemTools kind="projects" item={p} />
+    </article>
+  );
+}
+
 function ProjectsSection({ full }) {
   const { content } = useContent();
   const [tag, setTag] = useState('All');
@@ -79,22 +97,37 @@ function ProjectsSection({ full }) {
           <input type="search" placeholder="Search projects or tech..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search projects" />
         </div>
       )}
-      <div className="grid">
-        {list.map((p, i) => (
-          <article key={`${p.id}-${full ? tag + s : ''}`} className={`card spot tilt ${full ? 'in pop' : 'reveal'}`} style={{ '--d': `${i * 70}ms` }}>
-            <div className="card-top">
-              <span className="num">{String(p.num).padStart(2, '0')}</span>
-              {p.tag && <span className="tag">{p.tag}</span>}
-            </div>
-            <h3>{p.name}</h3>
-            <p>{p.detail}</p>
-            {p.stack?.length > 0 && <div className="chips">{p.stack.map((x) => <span key={x}>{x}</span>)}</div>}
-            {safeUrl(p.url) && <a className="card-link" href={safeUrl(p.url)} target="_blank" rel="noreferrer">View project <span aria-hidden="true">↗</span></a>}
-            <ItemTools kind="projects" item={p} />
-          </article>
-        ))}
-      </div>
-      {full && list.length === 0 && <p className="empty">No projects match that filter.</p>}
+      {full ? (
+        // Motion: cards glide to their new spots when filtering, and fade/scale in and out.
+        <motion.div className="grid" layout>
+          <AnimatePresence mode="popLayout">
+            {list.map((p, i) => (
+              <motion.div
+                key={p.id}
+                className="card-wrap"
+                layout
+                initial={{ opacity: 0, scale: 0.92, y: 16 }}
+                animate={{ opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 260, damping: 26, delay: i * 0.04 } }}
+                exit={{ opacity: 0, scale: 0.92, transition: { duration: 0.18 } }}
+                transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+              >
+                <ProjectCard p={p} className="in" />
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </motion.div>
+      ) : (
+        <div className="grid">
+          {list.map((p, i) => <ProjectCard key={p.id} p={p} className="reveal" style={{ '--d': `${i * 70}ms` }} />)}
+        </div>
+      )}
+      <AnimatePresence>
+        {full && list.length === 0 && (
+          <motion.p className="empty" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            No projects match that filter.
+          </motion.p>
+        )}
+      </AnimatePresence>
     </section>
   );
 }
@@ -245,6 +278,7 @@ function useCommands() {
     { group: 'Go to', label: 'Home', icon: 'home', run: () => navigate('/') },
     ...NAV_LINKS.map((l) => ({ group: 'Go to', label: `${l.label} page`, icon: l.id, run: () => navigate(l.to) })),
     { group: 'Actions', label: 'Toggle light / dark mode', icon: 'theme', run: (e) => toggleTheme(e?.clientX ? e : undefined) },
+    { group: 'Actions', label: 'Toggle snow', icon: 'snow', run: toggleSnow },
     email && { group: 'Actions', label: 'Copy email address', icon: 'copy', run: () => copyText(email, 'Email copied') },
     email && { group: 'Actions', label: 'Send an email', icon: 'contact', run: () => { window.location.href = `mailto:${email}`; } },
     safeUrl(github) && { group: 'Links', label: 'Open GitHub', icon: 'link', run: () => window.open(github, '_blank', 'noopener') },
@@ -265,6 +299,7 @@ export function App() {
   const commands = useCommands();
   useReveal([path, content]);
   useSpotlight();
+  const snow = useSnowEnabled();
 
   const page = PAGES[path.replace(/\/+$/, '') || '/'];
   useEffect(() => { document.title = page ? `${page.title} | Abdelhamied Mohamed` : BASE_TITLE; }, [page]);
@@ -272,6 +307,7 @@ export function App() {
   return (
     <>
       <ScrollProgress />
+      {snow && <Snow />}
       {page ? (
         <div className="page">
           <PageBar />

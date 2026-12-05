@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { useContent } from './content.jsx';
 
 // What each editable thing looks like in the edit form.
@@ -70,8 +71,10 @@ export function AdminProvider({ children }) {
     <Ctx.Provider value={api}>
       {children}
       {isAdmin && <AdminBar />}
-      {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} />}
-      {editing && <Editor {...editing} onClose={() => setEditing(null)} />}
+      <AnimatePresence>
+        {loginOpen && <LoginModal key="login" onClose={() => setLoginOpen(false)} />}
+        {editing && <Editor key={`${editing.kind}-${editing.item?.id || 'new'}`} {...editing} onClose={() => setEditing(null)} />}
+      </AnimatePresence>
     </Ctx.Provider>
   );
 }
@@ -85,12 +88,20 @@ function Modal({ title, onClose, children }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
+    <motion.div
+      className="modal-bg"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <motion.div
+        className="modal" role="dialog" aria-modal="true" aria-label={title}
+        initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.97 }}
+        transition={{ type: 'spring', stiffness: 340, damping: 28 }}
+      >
         <h3>{title}</h3>
         {children}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 

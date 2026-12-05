@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { motion, AnimatePresence } from 'motion/react';
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -54,6 +55,30 @@ export function ThemeToggle() {
           ))}
         </g>
       </svg>
+    </button>
+  );
+}
+
+/* ---------- Snow on/off (remembered) ---------- */
+const snowOn = () => localStorage.getItem('snow') !== 'off';
+export function toggleSnow() {
+  localStorage.setItem('snow', snowOn() ? 'off' : 'on');
+  window.dispatchEvent(new Event('snowchange'));
+}
+export function useSnowEnabled() {
+  const [on, setOn] = useState(snowOn);
+  useEffect(() => {
+    const f = () => setOn(snowOn());
+    window.addEventListener('snowchange', f);
+    return () => window.removeEventListener('snowchange', f);
+  }, []);
+  return on;
+}
+export function SnowToggle() {
+  const on = useSnowEnabled();
+  return (
+    <button className={`icon-btn${on ? ' on' : ''}`} onClick={toggleSnow} aria-pressed={on} aria-label={on ? 'Turn snow off' : 'Turn snow on'} title={on ? 'Snow: on' : 'Snow: off'}>
+      <Icons.snow />
     </button>
   );
 }
@@ -177,6 +202,7 @@ export const Icons = {
   theme: I(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>),
   copy: I(<><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></>),
   link: I(<><path d="M7 17 17 7" /><path d="M8 7h9v9" /></>),
+  snow: I(<><path d="M12 2v20M4.9 7l14.2 10M4.9 17 19.1 7" /><path d="m9.5 3.5 2.5 2 2.5-2M9.5 20.5l2.5-2 2.5 2M3.6 10.2l3.4.8-1.2 3M20.4 13.8l-3.4-.8 1.2-3M3.6 13.8l3.4-.8-1.2-3M20.4 10.2l-3.4.8 1.2 3" /></>),
   exit: I(<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>),
 };
 
@@ -205,8 +231,6 @@ export function CommandPalette({ commands }) {
     return s ? commands.filter((c) => `${c.label} ${c.group}`.toLowerCase().includes(s)) : commands;
   }, [q, commands]);
 
-  if (!open) return null;
-
   const run = (c, e) => { flushSync(() => setOpen(false)); c.run(e); };
   const onKey = (e) => {
     if (e.key === 'Escape') setOpen(false);
@@ -217,8 +241,18 @@ export function CommandPalette({ commands }) {
 
   let lastGroup = null;
   return (
-    <div className="pal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-      <div className="pal" role="dialog" aria-modal="true" aria-label="Command palette">
+    <AnimatePresence>
+      {open && (
+    <motion.div
+      key="pal" className="pal-bg"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
+    >
+      <motion.div
+        className="pal" role="dialog" aria-modal="true" aria-label="Command palette"
+        initial={{ opacity: 0, y: -14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.98 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+      >
         <input autoFocus placeholder="Type a command or search..." value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} onKeyDown={onKey} />
         <ul role="listbox">
           {list.length === 0 && <li className="group">No results</li>}
@@ -229,6 +263,7 @@ export function CommandPalette({ commands }) {
               <React.Fragment key={c.label}>
                 {head && <li className="group" aria-hidden="true">{head}</li>}
                 <li role="option" aria-selected={i === sel} className={i === sel ? 'on' : ''} onMouseEnter={() => setSel(i)} onClick={(e) => run(c, e)}>
+                  {i === sel && <motion.span layoutId="pal-sel" className="pal-sel" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                   <Ic />{c.label}{c.hint && <kbd>{c.hint}</kbd>}
                 </li>
               </React.Fragment>
@@ -236,7 +271,9 @@ export function CommandPalette({ commands }) {
           })}
         </ul>
         <div className="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> run</span><span><kbd>Esc</kbd> close</span></div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
